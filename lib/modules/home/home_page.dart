@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 
@@ -158,6 +160,7 @@ class HomePage extends StatelessWidget {
   }
 }
 
+
 class AssistantPage extends StatefulWidget {
   const AssistantPage({super.key});
 
@@ -165,75 +168,264 @@ class AssistantPage extends StatefulWidget {
   State<AssistantPage> createState() => _AssistantPageState();
 }
 
+class _ChatMessage {
+  final String text;
+  final bool isUser;
+
+  const _ChatMessage({required this.text, required this.isUser});
+}
+
 class _AssistantPageState extends State<AssistantPage> {
   final controller = TextEditingController();
+  final scrollController = ScrollController();
+
+  final List<_ChatMessage> messages = [];
+  final List<Map<String, String>> conversationHistory = [];
+  bool isLoading = false;
 
   @override
   void dispose() {
     controller.dispose();
+    scrollController.dispose();
     super.dispose();
+  }
+
+  Future<void> _sendMessage() async {
+    final text = controller.text.trim();
+    if (text.isEmpty || isLoading) return;
+
+    setState(() {
+      messages.add(_ChatMessage(text: text, isUser: true));
+      conversationHistory.add({'role': 'user', 'content': text});
+      isLoading = true;
+    });
+    controller.clear();
+
+    final client = HttpClient();
+    try {
+      final request = await client.postUrl(
+        Uri.parse('http://127.0.0.1:8000/chat'),
+      ).timeout(const Duration(seconds: 15));
+      request.headers.contentType = ContentType.json;
+      request.write(jsonEncode({'messages': conversationHistory}));
+
+      final response = await request.close().timeout(
+        const Duration(seconds: 100),
+      );
+      final body = await utf8.decoder.bind(response).join();
+      final data = jsonDecode(body);
+
+      if (response.statusCode != 200) {
+        throw Exception(data['error'] ?? 'Erro Qronos');
+      }
+
+      final reply = (data['reply'] ?? '').toString().trim();
+      if (reply.isEmpty) throw Exception('Resposta vazia');
+
+      if (!mounted) return;
+      setState(() {
+        conversationHistory.add({'role': 'assistant', 'content': reply});
+        messages.add(_ChatMessage(text: reply, isUser: false));
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        messages.add(_ChatMessage(
+          text: 'Falha na conexão: $e',
+          isUser: false,
+        ));
+      });
+    } finally {
+      client.close(force: true);
+      if (mounted) setState(() => isLoading = false);
+    }
+  }
+
+  Widget _messageBubble(_ChatMessage message) {
+    return Align(
+      alignment: message.isUser
+          ? Alignment.centerRight
+          : Alignment.centerLeft,
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.78,
+        ),
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 13,
+        ),
+        decoration: BoxDecoration(
+          color: message.isUser
+              ? AppTheme.accent.withOpacity(0.22)
+              : AppTheme.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: message.isUser
+                ? AppTheme.accent.withOpacity(0.35)
+                : Colors.white12,
+          ),
+        ),
+        child: Text(
+          message.text,
+          style: const TextStyle(
+            color: Colors.white,
+            height: 1.45,
+            fontSize: 14,
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('JRA ASSISTANT')),
-      body: Padding(
-        padding: const EdgeInsets.all(22),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Icon(
-              Icons.auto_awesome,
-              color: AppTheme.accent,
-              size: 42,
+      appBar: AppBar(
+        title: const Text('JRA ASSISTANT'),
+        actions: [
+          IconButton(
+            tooltip: 'Limpar conversa',
+            icon: const Icon(Icons.delete_outline),
+            onPressed: () {
+              setState(() {
+                messages.clear();
+                conversationHistory.clear();
+              });
+            },
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 10,
             ),
-            const SizedBox(height: 20),
-            const Text(
-              'Bem-vindo ao JRA Assistant.',
-              style: TextStyle(
-                fontSize: 23,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'Esta é a interface inicial do assistente. '
-              'A conexão com um modelo de inteligência artificial '
-              'ainda precisa ser desenvolvida.',
-              style: TextStyle(color: Colors.white60, height: 1.5),
-            ),
-            const Spacer(),
-            TextField(
-              controller: controller,
-              decoration: InputDecoration(
-                hintText: 'Digite uma mensagem...',
-                filled: true,
-                fillColor: AppTheme.surface,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
+            color: AppTheme.surface,
+            child: const Row(
+              children: [
+                Icon(
+                  Icons.circle,
+                  color: Colors.orange,
+                  size: 9,
                 ),
-                suffixIcon: IconButton(
-                  icon: const Icon(
-                    Icons.send,
-                    color: AppTheme.accent,
+                SizedBox(width: 9),
+                Text(
+                  'OFFLINE  •  API NÃO CONFIGURADA',
+                  style: TextStyle(
+                    color: Colors.white60,
+                    fontSize: 10,
+                    letterSpacing: 1.2,
                   ),
-                  onPressed: () {
-                    if (controller.text.trim().isEmpty) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Interface pronta. A IA ainda não está conectada.',
-                        ),
-                      ),
-                    );
-                    controller.clear();
-                  },
                 ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: messages.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(28),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.auto_awesome,
+                            color: AppTheme.accent,
+                            size: 48,
+                          ),
+                          const SizedBox(height: 20),
+                          const Text(
+                            'JRA Assistant',
+                            style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            'Seu ambiente de inteligência pessoal.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Colors.grey.shade500,
+                              height: 1.5,
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          const Text(
+                            'Envie uma mensagem para iniciar uma conversa.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Colors.white54,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : ListView.builder(
+                    controller: scrollController,
+                    padding: const EdgeInsets.all(18),
+                    itemCount: messages.length,
+                    itemBuilder: (context, index) {
+                      return _messageBubble(messages[index]);
+                    },
+                  ),
+          ),
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 18),
+            decoration: const BoxDecoration(
+              color: AppTheme.background,
+              border: Border(
+                top: BorderSide(color: Colors.white12),
               ),
             ),
-          ],
-        ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: controller,
+                    minLines: 1,
+                    maxLines: 5,
+                    textCapitalization: TextCapitalization.sentences,
+                    onSubmitted: (_) => _sendMessage(),
+                    decoration: InputDecoration(
+                      hintText: 'Digite uma mensagem...',
+                      filled: true,
+                      fillColor: AppTheme.surface,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 17,
+                        vertical: 14,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(25),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Container(
+                  decoration: const BoxDecoration(
+                    color: AppTheme.accent,
+                    shape: BoxShape.circle,
+                  ),
+                  child: IconButton(
+                    onPressed: _sendMessage,
+                    icon: const Icon(
+                      Icons.send_rounded,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
