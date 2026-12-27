@@ -132,13 +132,14 @@ class HomePage extends StatelessWidget {
               child: SizedBox(
                 width: double.infinity,
                 child: _panel(
-              context,
-              icon: Icons.auto_awesome,
-              title: 'JRA ASSISTANT',
-              subtitle: 'Acesse seu ambiente de inteligência.',
-              page: const AssistantPage(),
+                  context,
+                  icon: Icons.auto_awesome,
+                  title: 'JRA ASSISTANT',
+                  subtitle: 'Acesse seu ambiente de inteligência.',
+                  page: const AssistantPage(),
+                ),
+              ),
             ),
-            const SizedBox(height: 15),
             const Spacer(),
             Center(
               child: Text(
