@@ -1,7 +1,6 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 
 /// Reusable GPU neon overlay with a real backdrop blur layer.
 /// Wrap existing Material cards rather than replacing their layout.
@@ -27,23 +26,22 @@ class JRAGlassGlow extends StatefulWidget {
 
 class _JRAGlassGlowState extends State<JRAGlassGlow>
     with SingleTickerProviderStateMixin {
-  late final Ticker _ticker;
+  late final AnimationController _animation;
   late final Future<ui.FragmentProgram> _program;
-  Duration _elapsed = Duration.zero;
 
   @override
   void initState() {
     super.initState();
     _program = ui.FragmentProgram.fromAsset('shaders/jra_neon_glow.frag');
-    _ticker = createTicker((elapsed) {
-      if (!mounted) return;
-      setState(() => _elapsed = elapsed);
-    })..start();
+    _animation = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 5),
+    )..repeat();
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
+    _animation.dispose();
     super.dispose();
   }
 
@@ -80,7 +78,7 @@ class _JRAGlassGlowState extends State<JRAGlassGlow>
                   return CustomPaint(
                     painter: _JraGlowPainter(
                       program: snapshot.data!,
-                      seconds: _elapsed.inMicroseconds / 1000000.0,
+                      animation: _animation,
                       color: widget.color,
                     ),
                   );
@@ -97,12 +95,12 @@ class _JRAGlassGlowState extends State<JRAGlassGlow>
 class _JraGlowPainter extends CustomPainter {
   _JraGlowPainter({
     required this.program,
-    required this.seconds,
+    required this.animation,
     required this.color,
-  });
+  }) : super(repaint: animation);
 
   final ui.FragmentProgram program;
-  final double seconds;
+  final Animation<double> animation;
   final Color color;
 
   @override
@@ -111,7 +109,7 @@ class _JraGlowPainter extends CustomPainter {
     shader
       ..setFloat(0, size.width)
       ..setFloat(1, size.height)
-      ..setFloat(2, seconds)
+      ..setFloat(2, animation.value * 6.283185307)
       ..setFloat(3, color.r)
       ..setFloat(4, color.g)
       ..setFloat(5, color.b)
@@ -125,7 +123,5 @@ class _JraGlowPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _JraGlowPainter oldDelegate) =>
-      oldDelegate.seconds != seconds ||
-      oldDelegate.color != color ||
-      oldDelegate.program != program;
+      oldDelegate.color != color || oldDelegate.program != program;
 }
