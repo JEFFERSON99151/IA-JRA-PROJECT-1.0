@@ -12,7 +12,7 @@ class JRADeviceTelemetry {
       'getDeviceTelemetry',
     );
     if (result == null) {
-      throw const PlatformException(
+      throw PlatformException(
         code: 'EMPTY_TELEMETRY',
         message: 'O Android não retornou dados de telemetria.',
       );
