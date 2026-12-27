@@ -4,6 +4,12 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/config/jra_config.dart';
 import '../../core/audio/jra_sound_service.dart';
+import '../../core/storage/jra_local_database.dart';
+import '../../core/visual/jra_glass_glow.dart';
+import '../ecosystem/jra_vpn_page.dart';
+import '../ecosystem/jra_development_page.dart';
+import '../ecosystem/jra_intelligence_page.dart';
+import '../ecosystem/jra_ops_page.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -123,29 +129,18 @@ class HomePage extends StatelessWidget {
               'Seu ambiente pessoal de inteligência e tecnologia.',
               style: TextStyle(color: Colors.grey.shade500),
             ),
-            const SizedBox(height: 35),
-            _panel(
-              context,
-              icon: Icons.auto_awesome,
-              title: 'JRA ASSISTANT',
-              subtitle: 'Acesse seu ambiente de inteligência.',
-              page: const AssistantPage(),
-            ),
-            const SizedBox(height: 15),
-            _panel(
-              context,
-              icon: Icons.extension,
-              title: 'SYSTEM MODULES',
-              subtitle: 'Explore os módulos do sistema.',
-              page: const ModulesPage(),
-            ),
-            const SizedBox(height: 15),
-            _panel(
-              context,
-              icon: Icons.settings_outlined,
-              title: 'SYSTEM SETTINGS',
-              subtitle: 'Informações e configurações.',
-              page: const SettingsPage(),
+            const Spacer(),
+            Center(
+              child: SizedBox(
+                width: double.infinity,
+                child: _panel(
+                  context,
+                  icon: Icons.auto_awesome,
+                  title: 'JRA ASSISTANT',
+                  subtitle: 'Acesse seu ambiente de inteligência.',
+                  page: const AssistantPage(),
+                ),
+              ),
             ),
             const Spacer(),
             Center(
@@ -172,7 +167,10 @@ class HomePage extends StatelessWidget {
     required String subtitle,
     required Widget page,
   }) {
-    return Material(
+    return JRAGlassGlow(
+      radius: 15,
+      color: AppTheme.accent,
+      child: Material(
       color: AppTheme.surface,
       borderRadius: BorderRadius.circular(15),
       child: InkWell(
@@ -220,6 +218,7 @@ class HomePage extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }
@@ -245,6 +244,8 @@ class _AssistantPageState extends State<AssistantPage> {
 
   final List<_ChatMessage> messages = [];
   final List<Map<String, String>> conversationHistory = [];
+  final JRALocalDatabase _database = JRALocalDatabase.instance;
+  String _conversationId = DateTime.now().microsecondsSinceEpoch.toString();
   bool isLoading = false;
   bool serverOnline = false;
   bool aiReady = false;
@@ -260,6 +261,37 @@ class _AssistantPageState extends State<AssistantPage> {
   void initState() {
     super.initState();
     _checkServer();
+    _restoreLastConversation();
+  }
+
+  Future<void> _restoreLastConversation() async {
+    try {
+      final latestId = await _database.getLatestConversationId();
+      if (latestId == null) return;
+      final rows = await _database.getMessages(latestId);
+      if (!mounted || rows.isEmpty) return;
+      final restored = <_ChatMessage>[];
+      final history = <Map<String, String>>[];
+      for (final row in rows) {
+        final role = row['role'] as String? ?? 'user';
+        final content = row['content'] as String? ?? '';
+        if (role == 'system' || content.isEmpty) continue;
+        restored.add(_ChatMessage(text: content, isUser: role == 'user'));
+        history.add({'role': role, 'content': content});
+      }
+      if (!mounted) return;
+      setState(() {
+        _conversationId = latestId;
+        messages
+          ..clear()
+          ..addAll(restored);
+        conversationHistory
+          ..clear()
+          ..addAll(history);
+      });
+    } catch (_) {
+      // Keep chat usable even if a local database migration is interrupted.
+    }
   }
 
   Future<void> _checkServer() async {
@@ -307,6 +339,15 @@ class _AssistantPageState extends State<AssistantPage> {
       isLoading = true;
     });
     controller.clear();
+    try {
+      await _database.saveMessage(
+        conversationId: _conversationId,
+        role: 'user',
+        content: text,
+      );
+    } catch (_) {
+      // Network chat remains available if local persistence is unavailable.
+    }
 
     final client = HttpClient();
     try {
@@ -329,6 +370,16 @@ class _AssistantPageState extends State<AssistantPage> {
       final reply = (data['reply'] ?? '').toString().trim();
       if (reply.isEmpty) throw Exception('Resposta vazia');
 
+      try {
+        await _database.saveMessage(
+          conversationId: _conversationId,
+          role: 'assistant',
+          content: reply,
+          model: data['model']?.toString(),
+        );
+      } catch (_) {
+        // Do not discard a valid model response because local storage failed.
+      }
       if (!mounted) return;
       JRASoundService.instance.notification();
       setState(() {
@@ -404,6 +455,7 @@ class _AssistantPageState extends State<AssistantPage> {
               setState(() {
                 messages.clear();
                 conversationHistory.clear();
+                _conversationId = DateTime.now().microsecondsSinceEpoch.toString();
               });
             },
           ),
@@ -563,34 +615,65 @@ class _AssistantPageState extends State<AssistantPage> {
 class ModulesPage extends StatelessWidget {
   const ModulesPage({super.key});
 
+  void _open(BuildContext context, Widget page) {
+    JRASoundService.instance.navigation();
+    Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('SYSTEM MODULES')),
       body: ListView(
-        padding: const EdgeInsets.all(22),
-        children: const [
-          _ModuleTile(
+        padding: const EdgeInsets.all(18),
+        children: [
+          const Text('ECOSSISTEMA IA JRA', style: TextStyle(color: AppTheme.accent, letterSpacing: 2, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          const Text('Quatro módulos integrados ao seu projeto.', style: TextStyle(color: Colors.white54)),
+          const SizedBox(height: 18),
+          _ecosystemTile(context, Icons.shield_outlined, 'JRA VPN', 'Central de privacidade e conexão segura.', const JRAVpnPage()),
+          _ecosystemTile(context, Icons.code, 'JRA DEVELOPMENT', 'Workspace local para projetos e trechos de código.', const JRADevelopmentPage()),
+          _ecosystemTile(context, Icons.psychology_alt_outlined, 'JRA INTELLIGENCE', 'Central privada para ideias e conhecimento.', const JRAIntelligencePage()),
+          _ecosystemTile(context, Icons.monitor_heart_outlined, 'JRA OPS CENTER', 'Diagnóstico do backend e estado do motor de IA.', const JRAOpsPage()),
+          const SizedBox(height: 18),
+          const Text('MÓDULOS ORIGINAIS', style: TextStyle(color: AppTheme.accent, letterSpacing: 2, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 12),
+          const _ModuleTile(
             icon: Icons.auto_awesome,
             title: 'JRA Assistant',
             subtitle: 'Interface do assistente',
           ),
-          _ModuleTile(
+          const _ModuleTile(
             icon: Icons.code,
             title: 'Development',
             subtitle: 'Espaço para ferramentas de desenvolvimento',
           ),
-          _ModuleTile(
+          const _ModuleTile(
             icon: Icons.memory,
             title: 'System Core',
             subtitle: 'Área de expansão do núcleo do sistema',
           ),
-          _ModuleTile(
+          const _ModuleTile(
             icon: Icons.security,
             title: 'Security',
             subtitle: 'Área reservada para ferramentas de segurança',
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _ecosystemTile(BuildContext context, IconData icon, String title, String subtitle, Widget page) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 13),
+      color: AppTheme.surface,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 17, vertical: 10),
+        leading: Icon(icon, color: AppTheme.accent, size: 29),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: .7)),
+        subtitle: Padding(padding: const EdgeInsets.only(top: 5), child: Text(subtitle, style: const TextStyle(color: Colors.white54))),
+        trailing: const Icon(Icons.arrow_forward_ios, size: 15, color: Colors.white54),
+        onTap: () => _open(context, page),
       ),
     );
   }

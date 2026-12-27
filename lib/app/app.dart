@@ -7,6 +7,7 @@ import '../modules/home/home_page.dart';
 import '../modules/themes/theme_center_page.dart';
 import '../modules/explorer/jra_explorer_page.dart';
 import '../modules/settings/jra_settings_page.dart';
+import '../modules/security/jra_security_page.dart';
 
 class JRAApp extends StatefulWidget {
   const JRAApp({super.key});
@@ -50,6 +51,7 @@ class _JRAAppState extends State<JRAApp> {
                 JRAThemeCenterPage(controller: _controller),
             '/explorer': (_) => const JRAExplorerPage(),
             '/settings': (_) => const JRASettingsPage(),
+            '/security': (_) => const JRASecurityPage(),
           },
         );
       },

@@ -3,20 +3,30 @@ name: Build Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/jra-discreet-audio-system]
+    branches: [main, feature/jra-discreet-audio-system, feat/jra-integrated-modules, v2/architecture-foundation, v2/hybrid-platform-foundation]
   pull_request:
     branches: [main]
 
 concurrency:
-  group: jra-android-build-${{ github.ref }}
+  group: jra-android-build-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Validate native setup script syntax
+        run: python -m py_compile tool/configure_android_native.py
+
+      - name: Install backend test dependencies
+        run: python -m pip install -r backend/requirements.txt
+
+      - name: Test backend routes
+        run: python -m unittest discover -s backend -p 'test_*.py' -v
 
       - uses: actions/setup-java@v4
         with:
@@ -26,20 +36,29 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
 
       - name: Generate Android project
         run: flutter create --platforms=android --project-name ia_jra_project --org com.jra --no-pub .
+
+      - name: Cache Gradle dependencies
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Configure native Android bridge and biometrics
+        run: python tool/configure_android_native.py
 
       - name: Configure network access
         run: |
           python - <<'PYTHON'
           from pathlib import Path
+          import xml.etree.ElementTree as ET
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
           if "android.permission.INTERNET" not in s:
               s = s.replace("<application", '<uses-permission android:name="android.permission.INTERNET" />\n    <application', 1)
           p.write_text(s)
-          import xml.etree.ElementTree as ET
           root = ET.parse(p).getroot()
           android_name = "{http://schemas.android.com/apk/res/android}name"
           assert any(node.attrib.get(android_name) == "android.permission.INTERNET"
@@ -64,13 +83,78 @@ jobs:
           ls -lh assets/audio/*.wav
           test "$(find assets/audio -maxdepth 1 -name '*.wav' | wc -l)" -eq 5
 
-      - name: Resolve dependencies
+      - name: Install Android NDK
+        run: |
+          set -euo pipefail
+          # sdkmanager closes stdin after accepting all licenses; ignore yes SIGPIPE,
+          # while still failing if sdkmanager itself returns a non-zero status.
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+          license_status=${PIPESTATUS[1]}
+          set -o pipefail
+          test "$license_status" -eq 0
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018"
+          test -d "$ANDROID_HOME/ndk/27.2.12479018"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "Installed NDK successfully."
+
+      - name: Install Rust toolchain and Android targets
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+          cargo install cargo-ndk --locked
+
+      - name: Check and test Rust native library
+        run: |
+          cargo check --manifest-path native/jra_native/Cargo.toml
+          cargo test --manifest-path native/jra_native/Cargo.toml
+
+      - name: Build Rust shared libraries for Android ABIs
+        working-directory: native/jra_native
+        run: |
+          set -euo pipefail
+          NATIVE_OUTPUT="$GITHUB_WORKSPACE/android/app/src/main/jniLibs"
+          mkdir -p "$NATIVE_OUTPUT"
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o "$NATIVE_OUTPUT" build --release
+          test -s "$NATIVE_OUTPUT/arm64-v8a/libjra_native.so"
+          test -s "$NATIVE_OUTPUT/armeabi-v7a/libjra_native.so"
+          test -s "$NATIVE_OUTPUT/x86_64/libjra_native.so"
+
+      - name: Resolve Flutter dependencies
         run: flutter pub get
 
-      - name: Build APK
-        run: flutter build apk --release --dart-define=JRA_API_BASE_URL=${{ vars.JRA_API_BASE_URL || 'https://ia-jra-api.onrender.com' }}
+      - name: Analyze Flutter source
+        run: flutter analyze --no-fatal-infos
 
-      - uses: actions/upload-artifact@v4
+      - name: Run Flutter tests
+        run: flutter test
+
+      - name: Build APK (retry transient repository failures)
+        env:
+          JRA_API_BASE_URL: ${{ vars.JRA_API_BASE_URL || 'https://ia-jra-api.onrender.com' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            echo "Release build attempt ${attempt}/3"
+            if flutter build apk --release --dart-define=JRA_API_BASE_URL="${JRA_API_BASE_URL}"; then
+              test -s build/app/outputs/flutter-apk/app-release.apk
+              exit 0
+            fi
+            if [ "${attempt}" -lt 3 ]; then
+              delay=$((attempt * 30))
+              echo "Build failed; waiting ${delay}s before retry (possible Maven/Gradle rate limit)."
+              sleep "${delay}"
+            fi
+          done
+          echo "Release build failed after 3 attempts."
+          exit 1
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v4
         with:
           name: IA-JRA-PROJECT-1.0
           path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 7

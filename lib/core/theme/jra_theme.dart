@@ -13,6 +13,7 @@ enum JRAThemeId {
   amoled,
   arctic,
   sunset,
+  paraNicolly,
 }
 
 class JRAThemePreset {
@@ -154,6 +155,14 @@ class JRAThemeEngine {
       primary: Color(0xFF75E6FF),
       background: Color(0xFF07131A),
       surface: Color(0xFF142A35),
+    ),
+    JRAThemePreset(
+      id: JRAThemeId.paraNicolly,
+      name: 'PARA NICOLLY',
+      description: 'Encanto do bayou · magia verde',
+      primary: Color(0xFF8CFF9A),
+      background: Color(0xFF061A12),
+      surface: Color(0xFF103A28),
     ),
     JRAThemePreset(
       id: JRAThemeId.sunset,
