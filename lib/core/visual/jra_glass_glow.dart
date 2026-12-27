@@ -113,7 +113,7 @@ class _JraGlowPainter extends CustomPainter {
       ..setFloat(3, color.red / 255.0)
       ..setFloat(4, color.green / 255.0)
       ..setFloat(5, color.blue / 255.0)
-      ..setFloat(6, color.opacity);
+      ..setFloat(6, color.alpha / 255.0);
     canvas.drawRect(
       Offset.zero & size,
       Paint()..shader = shader,
