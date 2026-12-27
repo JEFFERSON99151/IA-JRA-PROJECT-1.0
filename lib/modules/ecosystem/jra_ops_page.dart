@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../core/config/jra_config.dart';
+import '../../core/platform/jra_device_telemetry.dart';
 import '../../core/theme/app_theme.dart';
 
 class JRAOpsPage extends StatefulWidget {
@@ -19,6 +20,7 @@ class _JRAOpsPageState extends State<JRAOpsPage> {
   double? _uptimeSeconds;
   String? _error;
   DateTime? _checkedAt;
+  Map<String, Object?>? _deviceMetrics;
 
   Uri? get _pingUri {
     final configured = jraApiBaseUrl.trim();
@@ -38,6 +40,16 @@ class _JRAOpsPageState extends State<JRAOpsPage> {
   void initState() {
     super.initState();
     _runCheck();
+    _refreshDeviceMetrics();
+  }
+
+  Future<void> _refreshDeviceMetrics() async {
+    try {
+      final metrics = await JRADeviceTelemetry.instance.read();
+      if (mounted) setState(() => _deviceMetrics = metrics);
+    } catch (_) {
+      // Native telemetry is Android-only; the network health panel remains usable.
+    }
   }
 
   Future<void> _runCheck() async {
@@ -150,6 +162,10 @@ class _JRAOpsPageState extends State<JRAOpsPage> {
                 _metric('Motor de IA', _aiReady == null ? 'Não verificado' : _aiReady! ? 'Configurado' : 'Pendente'),
                 _metric('Latência', _latencyMs == null ? '—' : '$_latencyMs ms'),
                 _metric('Uptime do servidor', _uptimeSeconds == null ? '—' : _formatUptime(_uptimeSeconds!)),
+                const Divider(color: Colors.white12, height: 22),
+                _metric('CPU do aparelho', _formatPercent(_deviceMetrics?['cpu_usage_percent'])),
+                _metric('RAM disponível', _formatMemory(_deviceMetrics)),
+                _metric('Bateria', _formatBattery(_deviceMetrics?['battery_percent'])),
                 _metric('Última verificação', _checkedAt == null ? '—' : TimeOfDay.fromDateTime(_checkedAt!).format(context)),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
@@ -159,7 +175,10 @@ class _JRAOpsPageState extends State<JRAOpsPage> {
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
-                    onPressed: _checking ? null : _runCheck,
+                    onPressed: _checking ? null : () async {
+                      await _runCheck();
+                      await _refreshDeviceMetrics();
+                    },
                     icon: const Icon(Icons.refresh),
                     label: Text(_checking ? 'Verificando...' : 'Executar diagnóstico'),
                   ),
@@ -184,6 +203,25 @@ class _JRAOpsPageState extends State<JRAOpsPage> {
         ],
       ),
     );
+  }
+
+  String _formatPercent(Object? value) {
+    if (value is! num) return '—';
+    return '${value.toStringAsFixed(1)}%';
+  }
+
+  String _formatBattery(Object? value) {
+    if (value is! num) return '—';
+    return '${value.round()}%';
+  }
+
+  String _formatMemory(Map<String, Object?>? metrics) {
+    final total = metrics?['ram_total_bytes'];
+    final available = metrics?['ram_available_bytes'];
+    if (total is! num || available is! num || total <= 0) return '—';
+    final freeGb = available / (1024 * 1024 * 1024);
+    final totalGb = total / (1024 * 1024 * 1024);
+    return '${freeGb.toStringAsFixed(1)} / ${totalGb.toStringAsFixed(1)} GB';
   }
 
   String _formatUptime(double seconds) {
