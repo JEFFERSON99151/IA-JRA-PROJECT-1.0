@@ -1,0 +1,2 @@
+# IA JRA backend dependencies
+# Uses only Python standard library; no third-party packages required.

@@ -12,6 +12,7 @@ dependencies:
 
   shared_preferences: ^2.5.3
   video_player: ^2.9.5
+  audioplayers: ^6.5.1
 
 dev_dependencies:
   flutter_test:
@@ -21,3 +22,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/videos/
+    - assets/audio/

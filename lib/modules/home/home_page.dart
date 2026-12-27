@@ -2,11 +2,14 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/config/jra_config.dart';
+import '../../core/audio/jra_sound_service.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
   void _open(BuildContext context, Widget page) {
+    JRASoundService.instance.navigation();
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => page),
@@ -243,7 +246,47 @@ class _AssistantPageState extends State<AssistantPage> {
   final List<_ChatMessage> messages = [];
   final List<Map<String, String>> conversationHistory = [];
   bool isLoading = false;
+  bool serverOnline = false;
+  bool aiReady = false;
+  bool checkingServer = false;
 
+  String get _baseUrl => jraApiBaseUrl.endsWith('/')
+      ? jraApiBaseUrl.substring(0, jraApiBaseUrl.length - 1)
+      : jraApiBaseUrl;
+  Uri get _chatUri => Uri.parse('$_baseUrl/chat');
+  Uri get _healthUri => Uri.parse('$_baseUrl/health');
+
+  @override
+  void initState() {
+    super.initState();
+    _checkServer();
+  }
+
+  Future<void> _checkServer() async {
+    if (jraApiBaseUrl.trim().isEmpty) {
+      if (mounted) setState(() { serverOnline = false; aiReady = false; checkingServer = false; });
+      return;
+    }
+    if (mounted) setState(() => checkingServer = true);
+    final client = HttpClient();
+    try {
+      final request = await client.getUrl(_healthUri).timeout(const Duration(seconds: 12));
+      final response = await request.close().timeout(const Duration(seconds: 12));
+      final body = await utf8.decoder.bind(response).join();
+      final data = jsonDecode(body);
+      if (mounted) {
+        setState(() {
+          serverOnline = response.statusCode == 200 && data['status'] == 'online';
+          aiReady = serverOnline && data['ai_ready'] == true;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() { serverOnline = false; aiReady = false; });
+    } finally {
+      client.close(force: true);
+      if (mounted) setState(() => checkingServer = false);
+    }
+  }
   @override
   void dispose() {
     controller.dispose();
@@ -258,6 +301,9 @@ class _AssistantPageState extends State<AssistantPage> {
     setState(() {
       messages.add(_ChatMessage(text: text, isUser: true));
       conversationHistory.add({'role': 'user', 'content': text});
+      if (conversationHistory.length > 24) {
+        conversationHistory.removeRange(0, conversationHistory.length - 24);
+      }
       isLoading = true;
     });
     controller.clear();
@@ -265,7 +311,7 @@ class _AssistantPageState extends State<AssistantPage> {
     final client = HttpClient();
     try {
       final request = await client.postUrl(
-        Uri.parse('http://127.0.0.1:8000/chat'),
+        _chatUri,
       ).timeout(const Duration(seconds: 15));
       request.headers.contentType = ContentType.json;
       request.write(jsonEncode({'messages': conversationHistory}));
@@ -277,19 +323,24 @@ class _AssistantPageState extends State<AssistantPage> {
       final data = jsonDecode(body);
 
       if (response.statusCode != 200) {
-        throw Exception(data['error'] ?? 'Erro Qronos');
+        throw Exception(data['error'] ?? 'Erro no serviço de IA');
       }
 
       final reply = (data['reply'] ?? '').toString().trim();
       if (reply.isEmpty) throw Exception('Resposta vazia');
 
       if (!mounted) return;
+      JRASoundService.instance.notification();
       setState(() {
         conversationHistory.add({'role': 'assistant', 'content': reply});
+        if (conversationHistory.length > 24) {
+          conversationHistory.removeRange(0, conversationHistory.length - 24);
+        }
         messages.add(_ChatMessage(text: reply, isUser: false));
       });
     } catch (e) {
       if (!mounted) return;
+      JRASoundService.instance.alert();
       setState(() {
         messages.add(_ChatMessage(
           text: 'Falha na conexão: $e',
@@ -349,6 +400,7 @@ class _AssistantPageState extends State<AssistantPage> {
             tooltip: 'Limpar conversa',
             icon: const Icon(Icons.delete_outline),
             onPressed: () {
+              JRASoundService.instance.click();
               setState(() {
                 messages.clear();
                 conversationHistory.clear();
@@ -366,21 +418,37 @@ class _AssistantPageState extends State<AssistantPage> {
               vertical: 10,
             ),
             color: AppTheme.surface,
-            child: const Row(
+            child: Row(
               children: [
                 Icon(
                   Icons.circle,
-                  color: Colors.orange,
+                  color: aiReady ? Colors.greenAccent : (serverOnline ? Colors.orangeAccent : Colors.redAccent),
                   size: 9,
                 ),
-                SizedBox(width: 9),
-                Text(
-                  'OFFLINE  •  API NÃO CONFIGURADA',
-                  style: TextStyle(
-                    color: Colors.white60,
-                    fontSize: 10,
-                    letterSpacing: 1.2,
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    checkingServer
+                        ? 'VERIFICANDO SERVIDOR JRA...'
+                        : aiReady
+                            ? 'ONLINE  •  IA JRA ATIVA'
+                            : serverOnline
+                                ? 'SERVIDOR ONLINE  •  API PENDENTE'
+                                : jraApiBaseUrl.trim().isEmpty
+                                    ? 'AGUARDANDO CONFIGURAÇÃO DO SERVIDOR'
+                                    : 'SERVIDOR INDISPONÍVEL',
+                    style: const TextStyle(
+                      color: Colors.white60,
+                      fontSize: 10,
+                      letterSpacing: 1.1,
+                    ),
                   ),
+                ),
+                IconButton(
+                  tooltip: 'Verificar conexão',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: checkingServer ? null : _checkServer,
+                  icon: const Icon(Icons.refresh, size: 16, color: Colors.white54),
                 ),
               ],
             ),
@@ -476,7 +544,7 @@ class _AssistantPageState extends State<AssistantPage> {
                     shape: BoxShape.circle,
                   ),
                   child: IconButton(
-                    onPressed: _sendMessage,
+                    onPressed: () { JRASoundService.instance.click(); _sendMessage(); },
                     icon: const Icon(
                       Icons.send_rounded,
                       color: Colors.white,

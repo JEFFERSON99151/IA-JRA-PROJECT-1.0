@@ -1,72 +1,129 @@
-import os
 import json
-from http.server import BaseHTTPRequestHandler, HTTPServer
-from urllib.request import Request, urlopen
+import os
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+SYSTEM_INSTRUCTION = (
+    "Você é a JRA, assistente de inteligência do aplicativo IA JRA PROJECT. "
+    "Responda em português brasileiro por padrão, com clareza, naturalidade e "
+    "raciocínio útil. Adapte o nível de detalhe ao pedido. Não invente fatos; "
+    "quando não souber ou não puder verificar algo, diga isso. Preserve o "
+    "contexto enviado na conversa. Não afirme ter executado ações externas "
+    "que não realizou. Seja respeitosa, segura e objetiva."
+)
+MAX_BODY = 256 * 1024
+MAX_MESSAGES = 24
+MAX_MESSAGE_CHARS = 8000
+
 
 class JRAHandler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        if self.path == "/health":
-            self.send_json(200, {"status": "online", "service": "IA JRA"})
-        else:
-            self.send_json(404, {"error": "Not found"})
+    server_version = "JRA-API/1.1"
 
-    def do_POST(self):
-        if self.path != "/chat":
-            return self.send_json(404, {"error": "Not found"})
+    def log_message(self, fmt, *args):
+        print("%s - %s" % (self.address_string(), fmt % args))
 
-        key = os.environ.get("QRONOS_API_KEY")
-        if not key:
-            return self.send_json(500, {"error": "API key nao configurada"})
-
-        try:
-            size = int(self.headers.get("Content-Length", 0))
-            data = json.loads(self.rfile.read(size))
-            messages = data.get("messages", [])
-
-            if not isinstance(messages, list) or not messages:
-                return self.send_json(400, {"error": "Mensagens invalidas"})
-
-            payload = json.dumps({
-                "model": "claude-opus-5.5",
-                "max_tokens": 1024,
-                "messages": messages
-            }).encode()
-
-            req = Request(
-                "https://api.qronos.me/v1/messages",
-                data=payload,
-                headers={
-                    "x-api-key": key,
-                    "anthropic-version": "2023-06-01",
-                    "content-type": "application/json"
-                },
-                method="POST"
-            )
-
-            with urlopen(req, timeout=90) as response:
-                result = json.loads(response.read())
-
-            answer = "\n".join(
-                item.get("text", "")
-                for item in result.get("content", [])
-                if item.get("type") == "text"
-            )
-            self.send_json(200, {"reply": answer})
-
-        except HTTPError as e:
-            self.send_json(e.code, {"error": e.read().decode(errors="replace")[:2000]})
-        except Exception as e:
-            self.send_json(500, {"error": str(e)})
+    def normalized_path(self):
+        # Ignora barra final e query string para aceitar /health e /health/
+        return self.path.split("?", 1)[0].rstrip("/") or "/"
 
     def send_json(self, status, data):
-        body = json.dumps(data).encode()
+        body = json.dumps(data, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 
-print("IA JRA BACKEND iniciando...")
-HTTPServer(("127.0.0.1", 8000), JRAHandler).serve_forever()
+    def provider_config(self):
+        base_url = os.environ.get("JRA_AI_BASE_URL", "").strip().rstrip("/")
+        api_key = os.environ.get("JRA_AI_API_KEY", "").strip()
+        model = os.environ.get("JRA_AI_MODEL", "").strip()
+        return base_url, api_key, model
+
+    def do_GET(self):
+        path = self.normalized_path()
+        if path not in ("/health", "/"):
+            return self.send_json(404, {"error": "Rota não encontrada"})
+        base_url, api_key, model = self.provider_config()
+        ready = bool(base_url and api_key and model)
+        self.send_json(200, {
+            "status": "online",
+            "service": "IA JRA",
+            "ai_ready": ready,
+            "provider": "configured" if ready else None
+        })
+
+    def do_POST(self):
+        if self.normalized_path() != "/chat":
+            return self.send_json(404, {"error": "Rota não encontrada"})
+        base_url, api_key, model = self.provider_config()
+        if not (base_url and api_key and model):
+            return self.send_json(503, {
+                "error": "O servidor está online, mas o provedor de IA ainda não foi configurado."
+            })
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0 or length > MAX_BODY:
+                return self.send_json(413, {"error": "Tamanho de solicitação inválido."})
+            data = json.loads(self.rfile.read(length))
+            incoming = data.get("messages")
+            if not isinstance(incoming, list) or not incoming:
+                return self.send_json(400, {"error": "Envie uma conversa válida."})
+            messages = [{"role": "system", "content": SYSTEM_INSTRUCTION}]
+            for item in incoming[-MAX_MESSAGES:]:
+                if not isinstance(item, dict):
+                    continue
+                role, content = item.get("role"), item.get("content")
+                if role not in ("user", "assistant") or not isinstance(content, str):
+                    continue
+                content = content.strip()[:MAX_MESSAGE_CHARS]
+                if content:
+                    messages.append({"role": role, "content": content})
+            if len(messages) < 2 or messages[-1]["role"] != "user":
+                return self.send_json(400, {"error": "A última mensagem precisa ser do usuário."})
+            payload = json.dumps({
+                "model": model,
+                "messages": messages,
+                "temperature": 0.7,
+                "max_tokens": 1200
+            }).encode("utf-8")
+            endpoint = base_url if base_url.endswith("/chat/completions") else base_url + "/chat/completions"
+            request = Request(endpoint, data=payload, headers={
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + api_key
+            }, method="POST")
+            with urlopen(request, timeout=65) as response:
+                result = json.loads(response.read())
+            choices = result.get("choices") or []
+            answer = (choices[0].get("message") or {}).get("content", "") if choices else ""
+            if isinstance(answer, list):
+                answer = "\n".join(
+                    part.get("text", "") for part in answer
+                    if isinstance(part, dict) and isinstance(part.get("text"), str)
+                )
+            answer = answer.strip() if isinstance(answer, str) else ""
+            if not answer:
+                return self.send_json(502, {"error": "O modelo não retornou texto. Tente novamente."})
+            self.send_json(200, {"reply": answer, "model": model})
+        except json.JSONDecodeError:
+            self.send_json(400, {"error": "Formato JSON inválido."})
+        except HTTPError as error:
+            if error.code in (401, 403):
+                self.send_json(502, {"error": "A autenticação do provedor de IA falhou. Verifique a chave no servidor."})
+            elif error.code == 429:
+                self.send_json(429, {"error": "O limite temporário do serviço de IA foi atingido. Aguarde um pouco e tente novamente."})
+            else:
+                self.send_json(502, {"error": "O serviço de IA está indisponível no momento."})
+        except (TimeoutError, URLError):
+            self.send_json(504, {"error": "O serviço de IA demorou para responder. Tente novamente."})
+        except Exception:
+            self.send_json(500, {"error": "O servidor encontrou um erro inesperado."})
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", "8000"))
+    print("IA JRA API iniciando na porta", port)
+    ThreadingHTTPServer(("0.0.0.0", port), JRAHandler).serve_forever()

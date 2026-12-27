@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/jra_theme.dart';
+import '../audio/jra_sound_service.dart';
 import 'cyber_video_background.dart';
 
 class JRAHomeShell extends StatelessWidget {
@@ -30,21 +31,21 @@ class JRAHomeShell extends StatelessWidget {
                   FloatingActionButton.small(
                     heroTag: 'jra_explorer',
                     tooltip: 'Explorar',
-                    onPressed: () => Navigator.pushNamed(context, '/explorer'),
+                    onPressed: () { JRASoundService.instance.navigation(); Navigator.pushNamed(context, '/explorer'); },
                     child: const Icon(Icons.explore),
                   ),
                   const SizedBox(height: 10),
                   FloatingActionButton.small(
                     heroTag: 'jra_settings',
                     tooltip: 'Configurações',
-                    onPressed: () => Navigator.pushNamed(context, '/settings'),
+                    onPressed: () { JRASoundService.instance.navigation(); Navigator.pushNamed(context, '/settings'); },
                     child: const Icon(Icons.settings),
                   ),
                   const SizedBox(height: 10),
                   FloatingActionButton(
                     heroTag: 'jra_themes',
                     tooltip: 'Temas',
-                    onPressed: () => Navigator.pushNamed(context, '/themes'),
+                    onPressed: () { JRASoundService.instance.navigation(); Navigator.pushNamed(context, '/themes'); },
                     child: const Icon(Icons.palette),
                   ),
                 ],
