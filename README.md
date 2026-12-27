@@ -43,6 +43,7 @@ A branch `feat/jra-integrated-modules` adiciona três áreas ao System Modules:
 - **JRA VPN:** interface de estado e documentação de integração. Não cria túnel nem altera a rede; o cliente WireGuard/Android VpnService ainda precisa ser integrado e testado antes de anunciar proteção VPN.
 - **JRA Development:** editor simples de rascunhos com persistência local. Não executa nem compila código.
 - **JRA Intelligence:** caderno local de conhecimento com criação e remoção de notas.
+- **JRA Ops Center:** diagnóstico da rota pública `/health`, disponibilidade do backend, estado de configuração do motor de IA e latência. Não envia prompts nem acessa segredos.
 
 Os dados desses dois últimos módulos ficam no armazenamento privado do app via SharedPreferences. A integração preserva o chat existente e mantém credenciais exclusivamente no backend.
 
