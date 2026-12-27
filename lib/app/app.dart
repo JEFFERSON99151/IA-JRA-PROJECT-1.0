@@ -39,7 +39,10 @@ class _JRAAppState extends State<JRAApp> {
           debugShowCheckedModeBanner: false,
           title: 'IA JRA PROJECT',
           theme: _controller.theme,
-          home: JRAHomeShell(child: const HomePage()),
+          home: JRAHomeShell(
+            themeId: _controller.current.id,
+            child: const HomePage(),
+          ),
           routes: {
             '/themes': (_) =>
                 JRAThemeCenterPage(controller: _controller),

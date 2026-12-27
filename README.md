@@ -11,3 +11,7 @@ Aplicativo Android desenvolvido com Flutter.
 
 ## Estado
 Versão inicial: estrutura e interface visual.
+
+## Fundos animados por tema
+
+O JRA gera e empacota doze loops MP4 próprios durante o build Android. Cada tema seleciona seu arquivo de vídeo dedicado; os loops são renderizados em 540×960, 12 fps, sem áudio, e ficam disponíveis offline depois da instalação. Os estilos incluem chuva de caracteres Matrix, HUD futurista, grade neon, holograma claro, circuitos, hexágonos, gelo, metal, glitch e variações cromáticas independentes.

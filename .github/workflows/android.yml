@@ -4,6 +4,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
 
 jobs:
   build:
@@ -36,6 +38,16 @@ jobs:
               s = s.replace("<application", '<application android:usesCleartextTraffic="true"', 1)
           p.write_text(s)
           PYTHON
+
+      - name: Generate twelve distinct theme motion videos
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install --user Pillow
+          python tool/generate_theme_videos.py
+          echo "===== GENERATED THEME VIDEOS ====="
+          ls -lh assets/videos/*.mp4
+          test "$(find assets/videos -maxdepth 1 -name '*.mp4' | wc -l)" -eq 12
 
       - name: Resolve dependencies
         run: flutter pub get
