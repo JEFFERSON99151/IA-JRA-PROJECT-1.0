@@ -1,11 +1,8 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:video_player/video_player.dart';
 
-/// Downloads a licensed looping motion background once and reuses the
-/// cached file on later launches. A static fallback remains available offline.
+/// Plays the locally bundled cyber loop. The parent animated painter remains
+/// visible as a fallback if the media codec cannot initialize.
 class CyberVideoBackground extends StatefulWidget {
   final Widget child;
 
@@ -17,81 +14,30 @@ class CyberVideoBackground extends StatefulWidget {
 
 class _CyberVideoBackgroundState extends State<CyberVideoBackground> {
   VideoPlayerController? _controller;
-  bool _ready = false;
-
-  static const _glitchUrl =
-      'https://freestockfootagearchive.com/wp-content/uploads/2020/10/Cyberpunk-Glitch-Motion-Background-Effect-Loop.mp4';
-  static const _matrixUrl =
-      'https://freestockfootagearchive.com/wp-content/uploads/2022/01/Cyber-Screen-Abstract-Digital-Dots-Effect-Loop.mp4';
-  static const _gridUrl =
-      'https://freestockfootagearchive.com/wp-content/uploads/2023/11/Technoflick-Grid-Abstract-Motion-Background-Loop.mp4';
-
-  String _assetFor(Color accent) {
-    final hsl = HSLColor.fromColor(accent);
-    if (hsl.hue >= 95 && hsl.hue <= 160) return _matrixUrl;
-    if (hsl.hue >= 175 && hsl.hue <= 225) return _gridUrl;
-    return _glitchUrl;
-  }
-
-  String _fileNameFor(String url) {
-    if (url == _matrixUrl) return 'jra_matrix_loop.mp4';
-    if (url == _gridUrl) return 'jra_grid_loop.mp4';
-    return 'jra_cyber_glitch_loop.mp4';
-  }
-
-  Future<File> _obtainVideo(String url) async {
-    final directory = await getApplicationSupportDirectory();
-    final file = File('${directory.path}/${_fileNameFor(url)}');
-    if (await file.exists() && await file.length() > 1024 * 100) {
-      return file;
-    }
-
-    final request = await HttpClient()
-        .getUrl(Uri.parse(url))
-        .timeout(const Duration(seconds: 20));
-    final response =
-        await request.close().timeout(const Duration(seconds: 30));
-    if (response.statusCode != HttpStatus.ok) {
-      throw HttpException('Download HTTP ${response.statusCode}');
-    }
-    await response.pipe(file.openWrite()).timeout(
-          const Duration(minutes: 3),
-        );
-    if (!await file.exists() || await file.length() < 1024 * 100) {
-      throw const HttpException('Video file is incomplete');
-    }
-    return file;
-  }
-
-  Future<void> _loadVideo() async {
-    try {
-      final accent = Theme.of(context).colorScheme.primary;
-      final file = await _obtainVideo(_assetFor(accent));
-      if (!mounted) return;
-
-      final controller = VideoPlayerController.file(file);
-      await controller.initialize().timeout(const Duration(seconds: 25));
-      await controller.setLooping(true);
-      await controller.setVolume(0);
-      await controller.play();
-
-      if (!mounted) {
-        await controller.dispose();
-        return;
-      }
-      setState(() {
-        _controller = controller;
-        _ready = true;
-      });
-    } catch (_) {
-      // Keep the animated painter fallback; the app remains usable offline.
-    }
-  }
 
   @override
   void initState() {
     super.initState();
-    _loadVideo();
+    _initialize();
+  }
+
+  Future<void> _initialize() async {
+    final controller = VideoPlayerController.asset(
+      'assets/videos/jra_cyber_glitch_loop.mp4',
+    );
+    try {
+      await controller.initialize().timeout(const Duration(seconds: 20));
+      await controller.setLooping(true);
+      await controller.setVolume(0);
+      await controller.play();
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      setState(() => _controller = controller);
+    } catch (_) {
+      await controller.dispose();
+    }
   }
 
   @override
@@ -103,22 +49,23 @@ class _CyberVideoBackgroundState extends State<CyberVideoBackground> {
   @override
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
+    final controller = _controller;
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (_ready && _controller != null)
+        if (controller != null && controller.value.isInitialized)
           FittedBox(
             fit: BoxFit.cover,
             child: SizedBox(
-              width: _controller!.value.size.width,
-              height: _controller!.value.size.height,
-              child: VideoPlayer(_controller!),
+              width: controller.value.size.width,
+              height: controller.value.size.height,
+              child: VideoPlayer(controller),
             ),
           )
         else
           const ColoredBox(color: Color(0xFF05060A)),
-        ColoredBox(color: Colors.black.withValues(alpha: 0.68)),
-        ColoredBox(color: accent.withValues(alpha: 0.055)),
+        ColoredBox(color: Colors.black.withValues(alpha: 0.70)),
+        ColoredBox(color: accent.withValues(alpha: 0.07)),
         widget.child,
       ],
     );
