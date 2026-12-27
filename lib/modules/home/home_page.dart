@@ -581,7 +581,7 @@ class ModulesPage extends StatelessWidget {
         children: [
           const Text('ECOSSISTEMA IA JRA', style: TextStyle(color: AppTheme.accent, letterSpacing: 2, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
-          const Text('Três ambientes integrados ao seu projeto.', style: TextStyle(color: Colors.white54)),
+          const Text('Quatro módulos integrados ao seu projeto.', style: TextStyle(color: Colors.white54)),
           const SizedBox(height: 18),
           _ecosystemTile(context, Icons.shield_outlined, 'JRA VPN', 'Central de privacidade e conexão segura.', const JRAVpnPage()),
           _ecosystemTile(context, Icons.code, 'JRA DEVELOPMENT', 'Workspace local para projetos e trechos de código.', const JRADevelopmentPage()),
