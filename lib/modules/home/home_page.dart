@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/config/jra_config.dart';
 import '../../core/audio/jra_sound_service.dart';
+import '../../core/storage/jra_local_database.dart';
+import '../../core/visual/jra_glass_glow.dart';
 import '../ecosystem/jra_vpn_page.dart';
 import '../ecosystem/jra_development_page.dart';
 import '../ecosystem/jra_intelligence_page.dart';
@@ -165,7 +167,10 @@ class HomePage extends StatelessWidget {
     required String subtitle,
     required Widget page,
   }) {
-    return Material(
+    return JRAGlassGlow(
+      radius: 15,
+      color: AppTheme.accent,
+      child: Material(
       color: AppTheme.surface,
       borderRadius: BorderRadius.circular(15),
       child: InkWell(
@@ -213,6 +218,7 @@ class HomePage extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }
@@ -238,6 +244,8 @@ class _AssistantPageState extends State<AssistantPage> {
 
   final List<_ChatMessage> messages = [];
   final List<Map<String, String>> conversationHistory = [];
+  final JRALocalDatabase _database = JRALocalDatabase.instance;
+  String _conversationId = DateTime.now().microsecondsSinceEpoch.toString();
   bool isLoading = false;
   bool serverOnline = false;
   bool aiReady = false;
@@ -253,6 +261,37 @@ class _AssistantPageState extends State<AssistantPage> {
   void initState() {
     super.initState();
     _checkServer();
+    _restoreLastConversation();
+  }
+
+  Future<void> _restoreLastConversation() async {
+    try {
+      final latestId = await _database.getLatestConversationId();
+      if (latestId == null) return;
+      final rows = await _database.getMessages(latestId);
+      if (!mounted || rows.isEmpty) return;
+      final restored = <_ChatMessage>[];
+      final history = <Map<String, String>>[];
+      for (final row in rows) {
+        final role = row['role'] as String? ?? 'user';
+        final content = row['content'] as String? ?? '';
+        if (role == 'system' || content.isEmpty) continue;
+        restored.add(_ChatMessage(text: content, isUser: role == 'user'));
+        history.add({'role': role, 'content': content});
+      }
+      if (!mounted) return;
+      setState(() {
+        _conversationId = latestId;
+        messages
+          ..clear()
+          ..addAll(restored);
+        conversationHistory
+          ..clear()
+          ..addAll(history);
+      });
+    } catch (_) {
+      // Keep chat usable even if a local database migration is interrupted.
+    }
   }
 
   Future<void> _checkServer() async {
@@ -300,6 +339,15 @@ class _AssistantPageState extends State<AssistantPage> {
       isLoading = true;
     });
     controller.clear();
+    try {
+      await _database.saveMessage(
+        conversationId: _conversationId,
+        role: 'user',
+        content: text,
+      );
+    } catch (_) {
+      // Network chat remains available if local persistence is unavailable.
+    }
 
     final client = HttpClient();
     try {
@@ -322,6 +370,16 @@ class _AssistantPageState extends State<AssistantPage> {
       final reply = (data['reply'] ?? '').toString().trim();
       if (reply.isEmpty) throw Exception('Resposta vazia');
 
+      try {
+        await _database.saveMessage(
+          conversationId: _conversationId,
+          role: 'assistant',
+          content: reply,
+          model: data['model']?.toString(),
+        );
+      } catch (_) {
+        // Do not discard a valid model response because local storage failed.
+      }
       if (!mounted) return;
       JRASoundService.instance.notification();
       setState(() {
@@ -397,6 +455,7 @@ class _AssistantPageState extends State<AssistantPage> {
               setState(() {
                 messages.clear();
                 conversationHistory.clear();
+                _conversationId = DateTime.now().microsecondsSinceEpoch.toString();
               });
             },
           ),
