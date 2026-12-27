@@ -54,7 +54,7 @@ class _JRAIntelligencePageState extends State<JRAIntelligencePage> {
     }
 
     setState(() => _saving = true);
-    final next = ['$title\\n$body', ..._items];
+    final next = ['$title\n$body', ..._items];
     try {
       final prefs = await SharedPreferences.getInstance();
       final saved = await prefs.setStringList(_key, next);
@@ -202,9 +202,9 @@ class _JRAIntelligencePageState extends State<JRAIntelligencePage> {
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
                       itemCount: _items.length,
                       itemBuilder: (context, index) {
-                        final parts = _items[index].split('\\n');
+                        final parts = _items[index].split('\n');
                         final title = parts.first;
-                        final content = parts.skip(1).join('\\n');
+                        final content = parts.skip(1).join('\n');
                         return Card(
                           child: ListTile(
                             leading: const Icon(Icons.lightbulb_outline, color: AppTheme.accent),
