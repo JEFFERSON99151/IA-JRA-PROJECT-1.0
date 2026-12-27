@@ -39,14 +39,15 @@ jobs:
           p.write_text(s)
           PYTHON
 
-      - name: Download licensed cyber motion background
+      - name: Generate twelve distinct theme motion videos
         run: |
-          mkdir -p assets/videos
-          curl --fail --location --retry 3 --max-time 120 \
-            "https://freestockfootagearchive.com/wp-content/uploads/2020/10/Cyberpunk-Glitch-Motion-Background-Effect-Loop.mp4" \
-            --output assets/videos/jra_cyber_glitch_loop.mp4
-          test "$(stat -c%s assets/videos/jra_cyber_glitch_loop.mp4)" -gt 102400
-          file assets/videos/jra_cyber_glitch_loop.mp4
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install --user Pillow
+          python tool/generate_theme_videos.py
+          echo "===== GENERATED THEME VIDEOS ====="
+          ls -lh assets/videos/*.mp4
+          test "$(find assets/videos -maxdepth 1 -name '*.mp4' | wc -l)" -eq 12
 
       - name: Resolve dependencies
         run: flutter pub get
