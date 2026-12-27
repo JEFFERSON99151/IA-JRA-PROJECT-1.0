@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import '../theme/jra_theme.dart';
@@ -20,7 +19,6 @@ class CyberVideoBackground extends StatefulWidget {
 
 class _CyberVideoBackgroundState extends State<CyberVideoBackground> {
   VideoPlayerController? _controller;
-  bool _loading = false;
   int _generation = 0;
 
   static const Map<JRAThemeId, String> _assets = {
@@ -54,7 +52,6 @@ class _CyberVideoBackgroundState extends State<CyberVideoBackground> {
 
   Future<void> _loadThemeVideo() async {
     final generation = ++_generation;
-    setState(() => _loading = true);
     final next = VideoPlayerController.asset(_assets[widget.themeId]!);
     try {
       await next.initialize().timeout(const Duration(seconds: 25));
@@ -68,13 +65,11 @@ class _CyberVideoBackgroundState extends State<CyberVideoBackground> {
       final previous = _controller;
       setState(() {
         _controller = next;
-        _loading = false;
       });
       await previous?.dispose();
     } catch (_) {
       await next.dispose();
       if (mounted && generation == _generation) {
-        setState(() => _loading = false);
       }
     }
   }
