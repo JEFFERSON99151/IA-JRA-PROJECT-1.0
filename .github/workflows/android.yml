@@ -46,7 +46,7 @@ jobs:
       - name: Generate twelve distinct theme motion videos
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
           python -m pip install --user Pillow
           python tool/generate_theme_videos.py
           echo "===== GENERATED THEME VIDEOS ====="
