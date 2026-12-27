@@ -1,20 +1,22 @@
 import 'package:flutter/material.dart';
-import 'anonymous_background.dart';
+import '../theme/jra_theme.dart';
 import 'cyber_video_background.dart';
 
 class JRAHomeShell extends StatelessWidget {
   final Widget child;
+  final JRAThemeId themeId;
 
   const JRAHomeShell({
     super.key,
     required this.child,
+    required this.themeId,
   });
 
   @override
   Widget build(BuildContext context) {
     return CyberVideoBackground(
-      child: AnonymousBackground(
-        child: Stack(
+      themeId: themeId,
+      child: Stack(
         fit: StackFit.expand,
         children: [
           child,
@@ -28,24 +30,21 @@ class JRAHomeShell extends StatelessWidget {
                   FloatingActionButton.small(
                     heroTag: 'jra_explorer',
                     tooltip: 'Explorar',
-                    onPressed: () =>
-                        Navigator.pushNamed(context, '/explorer'),
+                    onPressed: () => Navigator.pushNamed(context, '/explorer'),
                     child: const Icon(Icons.explore),
                   ),
                   const SizedBox(height: 10),
                   FloatingActionButton.small(
                     heroTag: 'jra_settings',
                     tooltip: 'Configurações',
-                    onPressed: () =>
-                        Navigator.pushNamed(context, '/settings'),
+                    onPressed: () => Navigator.pushNamed(context, '/settings'),
                     child: const Icon(Icons.settings),
                   ),
                   const SizedBox(height: 10),
                   FloatingActionButton(
                     heroTag: 'jra_themes',
                     tooltip: 'Temas',
-                    onPressed: () =>
-                        Navigator.pushNamed(context, '/themes'),
+                    onPressed: () => Navigator.pushNamed(context, '/themes'),
                     child: const Icon(Icons.palette),
                   ),
                 ],
@@ -53,7 +52,6 @@ class JRAHomeShell extends StatelessWidget {
             ),
           ),
         ],
-        ),
       ),
     );
   }
