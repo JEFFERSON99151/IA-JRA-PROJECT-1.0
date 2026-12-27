@@ -83,8 +83,38 @@ jobs:
           ls -lh assets/audio/*.wav
           test "$(find assets/audio -maxdepth 1 -name '*.wav' | wc -l)" -eq 5
 
+      - name: Install Android NDK
+        uses: android-actions/setup-android@v3
+        with:
+          ndk-version: 27.2.12479018
+
+      - name: Install Rust toolchain and Android targets
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+          cargo install cargo-ndk --locked
+
+      - name: Check and test Rust native library
+        run: |
+          cargo check --manifest-path native/jra_native/Cargo.toml
+          cargo test --manifest-path native/jra_native/Cargo.toml
+
+      - name: Build Rust shared libraries for Android ABIs
+        run: |
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o android/app/src/main/jniLibs build --manifest-path native/jra_native/Cargo.toml --release
+          test -s android/app/src/main/jniLibs/arm64-v8a/libjra_native.so
+          test -s android/app/src/main/jniLibs/armeabi-v7a/libjra_native.so
+          test -s android/app/src/main/jniLibs/x86_64/libjra_native.so
+
       - name: Resolve Flutter dependencies
         run: flutter pub get
+
+      - name: Analyze Flutter source
+        run: flutter analyze
+
+      - name: Run Flutter tests
+        run: flutter test
 
       - name: Build APK (retry transient repository failures)
         env:
