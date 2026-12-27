@@ -154,11 +154,11 @@ class _JRASettingsPageState extends State<JRASettingsPage> {
             onTap: ready ? () => sound.click() : null,
           ),
           const Divider(),
-          const ListTile(
-            leading: Icon(Icons.security),
-            title: Text('Segurança'),
-            subtitle: Text('Cofre protegido por autenticação do dispositivo'),
-            trailing: Icon(Icons.chevron_right),
+          ListTile(
+            leading: const Icon(Icons.security),
+            title: const Text('Segurança'),
+            subtitle: const Text('Cofre protegido por autenticação do dispositivo'),
+            trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.pushNamed(context, '/security'),
           ),
           const ListTile(
