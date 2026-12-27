@@ -8,7 +8,9 @@ services:
     startCommand: python main.py
     healthCheckPath: /health
     envVars:
-      - key: GEMINI_API_KEY
+      - key: JRA_AI_BASE_URL
         sync: false
-      - key: GEMINI_MODEL
-        value: gemini-2.5-flash
+      - key: JRA_AI_API_KEY
+        sync: false
+      - key: JRA_AI_MODEL
+        sync: false
