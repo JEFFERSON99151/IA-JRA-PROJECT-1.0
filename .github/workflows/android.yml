@@ -37,7 +37,7 @@ jobs:
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
           if "android.permission.INTERNET" not in s:
-              s = s.replace("<application", '<uses-permission android:name="android.permission.INTERNET" />\n    <application', 1)
+              s = s.replace("<application", '<uses-permission android:name="android.permission.INTERNET" />\\n    <application', 1)
           if "android:usesCleartextTraffic" not in s:
               s = s.replace("<application", '<application android:usesCleartextTraffic="true"', 1)
           p.write_text(s)
@@ -52,6 +52,13 @@ jobs:
           echo "===== GENERATED THEME VIDEOS ====="
           ls -lh assets/videos/*.mp4
           test "$(find assets/videos -maxdepth 1 -name '*.mp4' | wc -l)" -eq 12
+
+      - name: Generate original interface sound effects
+        run: |
+          python tool/generate_audio_assets.py
+          echo "===== GENERATED JRA AUDIO ====="
+          ls -lh assets/audio/*.wav
+          test "$(find assets/audio -maxdepth 1 -name '*.wav' | wc -l)" -eq 5
 
       - name: Resolve dependencies
         run: flutter pub get
