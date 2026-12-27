@@ -51,6 +51,17 @@ class _JRASettingsPageState extends State<JRASettingsPage> {
             },
           ),
           const Divider(),
+          ListTile(
+            leading: const Icon(Icons.widgets_outlined),
+            title: const Text('Módulos do sistema'),
+            subtitle: const Text('Acesse as opções e ferramentas do JRA'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              sound.navigation();
+              Navigator.pushNamed(context, '/explorer');
+            },
+          ),
+          const Divider(),
           const ListTile(
             leading: Icon(Icons.graphic_eq),
             title: Text('IDENTIDADE SONORA'),
