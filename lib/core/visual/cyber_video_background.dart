@@ -17,8 +17,10 @@ class CyberVideoBackground extends StatefulWidget {
   State<CyberVideoBackground> createState() => _CyberVideoBackgroundState();
 }
 
-class _CyberVideoBackgroundState extends State<CyberVideoBackground> {
+class _CyberVideoBackgroundState extends State<CyberVideoBackground>
+    with SingleTickerProviderStateMixin {
   VideoPlayerController? _controller;
+  late final AnimationController _fallbackAnimation;
   int _generation = 0;
 
   static const Map<JRAThemeId, String> _assets = {
@@ -39,6 +41,10 @@ class _CyberVideoBackgroundState extends State<CyberVideoBackground> {
   @override
   void initState() {
     super.initState();
+    _fallbackAnimation = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 9),
+    )..repeat();
     _loadThemeVideo();
   }
 
@@ -63,13 +69,14 @@ class _CyberVideoBackgroundState extends State<CyberVideoBackground> {
         return;
       }
       final previous = _controller;
-      setState(() {
-        _controller = next;
-      });
+      setState(() => _controller = next);
       await previous?.dispose();
     } catch (_) {
       await next.dispose();
       if (mounted && generation == _generation) {
+        final previous = _controller;
+        setState(() => _controller = null);
+        await previous?.dispose();
       }
     }
   }
@@ -77,6 +84,7 @@ class _CyberVideoBackgroundState extends State<CyberVideoBackground> {
   @override
   void dispose() {
     _generation++;
+    _fallbackAnimation.dispose();
     _controller?.dispose();
     super.dispose();
   }
@@ -98,7 +106,16 @@ class _CyberVideoBackgroundState extends State<CyberVideoBackground> {
             ),
           )
         else
-          CustomPaint(painter: _ThemeFallbackPainter(accent)),
+          AnimatedBuilder(
+            animation: _fallbackAnimation,
+            builder: (context, _) => CustomPaint(
+              painter: _ThemeFallbackPainter(
+                accent,
+                _fallbackAnimation.value,
+                widget.themeId,
+              ),
+            ),
+          ),
         ColoredBox(
           color: widget.themeId == JRAThemeId.light
               ? Colors.white.withValues(alpha: 0.04)
@@ -112,28 +129,42 @@ class _CyberVideoBackgroundState extends State<CyberVideoBackground> {
 
 class _ThemeFallbackPainter extends CustomPainter {
   final Color accent;
-  _ThemeFallbackPainter(this.accent);
+  final double progress;
+  final JRAThemeId themeId;
+
+  _ThemeFallbackPainter(this.accent, this.progress, this.themeId);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final p = Paint()
-      ..color = accent.withValues(alpha: 0.13)
+    final paint = Paint()
+      ..color = accent.withValues(alpha: 0.20)
       ..strokeWidth = 1;
     for (double x = 0; x < size.width; x += 34) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), p);
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
     }
-    for (double y = 0; y < size.height; y += 34) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), p);
-    }
-    final now = DateTime.now().millisecondsSinceEpoch / 1000;
-    for (int i = 0; i < 26; i++) {
+    for (int i = 0; i < 30; i++) {
       final x = (i * 71.0) % size.width;
-      final y = (now * (24 + i % 5) + i * 93) % size.height;
-      canvas.drawCircle(Offset(x, y), 1.5, p);
+      final y = ((progress * (size.height + 100) * (1 + i % 3)) +
+              i * 83) %
+          size.height;
+      if (themeId == JRAThemeId.matrix) {
+        final tp = TextPainter(
+          text: TextSpan(
+            text: i.isEven ? '01' : 'アイ',
+            style: TextStyle(color: accent.withValues(alpha: 0.65), fontSize: 12),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(canvas, Offset(x, y));
+      } else {
+        canvas.drawCircle(Offset(x, y), 1.5 + (i % 3), paint);
+      }
     }
   }
 
   @override
   bool shouldRepaint(covariant _ThemeFallbackPainter oldDelegate) =>
-      oldDelegate.accent != accent;
+      oldDelegate.accent != accent ||
+      oldDelegate.progress != progress ||
+      oldDelegate.themeId != themeId;
 }
