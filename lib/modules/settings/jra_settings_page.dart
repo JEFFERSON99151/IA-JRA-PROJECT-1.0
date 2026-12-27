@@ -157,7 +157,9 @@ class _JRASettingsPageState extends State<JRASettingsPage> {
           const ListTile(
             leading: Icon(Icons.security),
             title: Text('Segurança'),
-            subtitle: Text('Painel de segurança do ecossistema JRA'),
+            subtitle: Text('Cofre protegido por autenticação do dispositivo'),
+            trailing: Icon(Icons.chevron_right),
+            onTap: () => Navigator.pushNamed(context, '/security'),
           ),
           const ListTile(
             leading: Icon(Icons.info_outline),
