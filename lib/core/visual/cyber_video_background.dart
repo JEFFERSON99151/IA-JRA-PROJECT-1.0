@@ -45,14 +45,20 @@ class _CyberVideoBackgroundState extends State<CyberVideoBackground>
       vsync: this,
       duration: const Duration(seconds: 9),
     )..repeat();
-    _loadThemeVideo();
+    if (widget.themeId != JRAThemeId.paraNicolly) _loadThemeVideo();
   }
 
   @override
   void didUpdateWidget(covariant CyberVideoBackground oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.themeId != widget.themeId) {
-      _loadThemeVideo();
+      if (widget.themeId == JRAThemeId.paraNicolly) {
+        final previous = _controller;
+        _controller = null;
+        previous?.dispose();
+      } else {
+        _loadThemeVideo();
+      }
     }
   }
 
@@ -116,7 +122,10 @@ class _CyberVideoBackgroundState extends State<CyberVideoBackground>
               ),
             ),
           ),
-        ColoredBox(
+        if (widget.themeId == JRAThemeId.paraNicolly)
+          const ColoredBox(color: Color(0x22051A10)),
+        if (widget.themeId != JRAThemeId.paraNicolly)
+          ColoredBox(
           color: widget.themeId == JRAThemeId.light
               ? Colors.white.withValues(alpha: 0.04)
               : Colors.black.withValues(alpha: 0.42),
@@ -136,6 +145,44 @@ class _ThemeFallbackPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (themeId == JRAThemeId.paraNicolly) {
+      final bg = Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF071B18), Color(0xFF123B2A), Color(0xFF04130F)],
+        ).createShader(Offset.zero & size);
+      canvas.drawRect(Offset.zero & size, bg);
+      final mist = Paint()..color = const Color(0xFF79E6A0).withValues(alpha: 0.08);
+      for (int i = 0; i < 7; i++) {
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: Offset(size.width * ((i * 0.19 + progress * 0.05) % 1), size.height * (0.22 + i * 0.105)),
+            width: size.width * 0.72,
+            height: 34 + (i % 3) * 15,
+          ),
+          mist,
+        );
+      }
+      final lily = Paint()..color = const Color(0xFF176B43).withValues(alpha: 0.85);
+      for (int i = 0; i < 5; i++) {
+        final x = size.width * ((i * 0.23 + 0.08) % 1);
+        final y = size.height * (0.72 + (i % 3) * 0.075);
+        canvas.drawOval(Rect.fromCenter(center: Offset(x, y), width: 92, height: 24), lily);
+      }
+      final glow = Paint()..color = const Color(0xFFB9FFC7).withValues(alpha: 0.72);
+      for (int i = 0; i < 54; i++) {
+        final x = (i * 83.7 + (progress * size.width * (0.18 + (i % 4) * 0.05))) % size.width;
+        final y = (i * 47.3 + progress * size.height * (i.isEven ? 0.45 : -0.28)) % size.height;
+        final r = 1.2 + (i % 4) * 0.55;
+        canvas.drawCircle(Offset(x, y), r * 3.2, Paint()..color = const Color(0xFF58FF9A).withValues(alpha: 0.12));
+        canvas.drawCircle(Offset(x, y), r, glow);
+      }
+      final silhouette = Paint()..color = const Color(0xFFB8EFC8).withValues(alpha: 0.13);
+      canvas.drawOval(Rect.fromCenter(center: Offset(size.width * 0.5, size.height * 0.46), width: size.width * 0.24, height: size.height * 0.30), silhouette);
+      canvas.drawCircle(Offset(size.width * 0.5, size.height * 0.29), size.width * 0.075, silhouette);
+      return;
+    }
     final paint = Paint()
       ..color = accent.withValues(alpha: 0.20)
       ..strokeWidth = 1;
