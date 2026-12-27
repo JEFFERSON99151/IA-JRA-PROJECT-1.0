@@ -1,5 +1,7 @@
 import json
 import os
+import time
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -15,16 +17,16 @@ SYSTEM_INSTRUCTION = (
 MAX_BODY = 256 * 1024
 MAX_MESSAGES = 24
 MAX_MESSAGE_CHARS = 8000
+STARTED_AT = time.monotonic()
 
 
 class JRAHandler(BaseHTTPRequestHandler):
-    server_version = "JRA-API/1.1"
+    server_version = "JRA-API/2.0"
 
     def log_message(self, fmt, *args):
         print("%s - %s" % (self.address_string(), fmt % args))
 
     def normalized_path(self):
-        # Ignora barra final e query string para aceitar /health e /health/
         return self.path.split("?", 1)[0].rstrip("/") or "/"
 
     def send_json(self, status, data):
@@ -45,6 +47,16 @@ class JRAHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.normalized_path()
+        if path == "/ping":
+            base_url, api_key, model = self.provider_config()
+            self.send_json(200, {
+                "status": "online",
+                "service": "IA JRA",
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "uptime_seconds": round(time.monotonic() - STARTED_AT, 3),
+                "ai_ready": bool(base_url and api_key and model),
+            })
+            return
         if path not in ("/health", "/"):
             return self.send_json(404, {"error": "Rota não encontrada"})
         base_url, api_key, model = self.provider_config()
@@ -65,10 +77,17 @@ class JRAHandler(BaseHTTPRequestHandler):
                 "error": "O servidor está online, mas o provedor de IA ainda não foi configurado."
             })
         try:
-            length = int(self.headers.get("Content-Length", "0"))
-            if length <= 0 or length > MAX_BODY:
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except (TypeError, ValueError):
+                return self.send_json(400, {"error": "Content-Length inválido."})
+            if length <= 0:
+                return self.send_json(400, {"error": "Envie um corpo JSON válido."})
+            if length > MAX_BODY:
                 return self.send_json(413, {"error": "Tamanho de solicitação inválido."})
             data = json.loads(self.rfile.read(length))
+            if not isinstance(data, dict):
+                return self.send_json(400, {"error": "O corpo precisa ser um objeto JSON."})
             incoming = data.get("messages")
             if not isinstance(incoming, list) or not incoming:
                 return self.send_json(400, {"error": "Envie uma conversa válida."})
