@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/jra_theme_controller.dart';
+import '../core/audio/jra_sound_service.dart';
 import '../core/visual/jra_home_shell.dart';
 import '../modules/home/home_page.dart';
 import '../modules/themes/theme_center_page.dart';
@@ -22,6 +23,7 @@ class _JRAAppState extends State<JRAApp> {
     super.initState();
     _controller = JRAThemeController();
     _controller.initialize();
+    JRASoundService.instance.initialize();
   }
 
   @override
