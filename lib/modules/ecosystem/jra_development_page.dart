@@ -24,23 +24,44 @@ class _JRADevelopmentPageState extends State<JRADevelopmentPage> {
   }
 
   Future<void> _loadDraft() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (!mounted) return;
-    setState(() {
-      _nameController.text = prefs.getString('${_storageKey}_name') ?? 'Meu primeiro projeto';
-      _codeController.text = prefs.getString(_storageKey) ?? '// Bem-vindo ao JRA Development Studio\n// Escreva suas ideias e organize seus trechos de código aqui.\n';
-      _loading = false;
-      _status = 'Rascunho local disponível neste dispositivo.';
-    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      setState(() {
+        _nameController.text = prefs.getString('${_storageKey}_name') ?? 'Meu primeiro projeto';
+        _codeController.text = prefs.getString(_storageKey) ??
+            '// Bem-vindo ao JRA Development Studio\\n'
+            '// Escreva suas ideias e organize seus trechos de código aqui.\\n';
+        _loading = false;
+        _status = 'Rascunho local disponível neste dispositivo.';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _status = 'Armazenamento indisponível. Você ainda pode editar, mas não salvar.';
+      });
+    }
   }
 
   Future<void> _save() async {
-    setState(() { _saving = true; _status = 'Salvando...'; });
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('${_storageKey}_name', _nameController.text.trim());
-    await prefs.setString(_storageKey, _codeController.text);
-    if (!mounted) return;
-    setState(() { _saving = false; _status = 'Salvo neste dispositivo.'; });
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _status = 'Salvando...';
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('${_storageKey}_name', _nameController.text.trim());
+      await prefs.setString(_storageKey, _codeController.text);
+      if (!mounted) return;
+      setState(() => _status = 'Salvo neste dispositivo.');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _status = 'Não foi possível salvar. Tente novamente.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
@@ -59,12 +80,21 @@ class _JRADevelopmentPageState extends State<JRADevelopmentPage> {
           : ListView(
               padding: const EdgeInsets.all(18),
               children: [
-                const Text('WORKSPACE LOCAL', style: TextStyle(color: AppTheme.accent, letterSpacing: 2, fontWeight: FontWeight.bold)),
+                const Text('WORKSPACE LOCAL', style: TextStyle(
+                  color: AppTheme.accent, letterSpacing: 2, fontWeight: FontWeight.bold,
+                )),
                 const SizedBox(height: 14),
-                TextField(controller: _nameController, decoration: const InputDecoration(labelText: 'Nome do projeto', border: OutlineInputBorder())),
+                TextField(
+                  controller: _nameController,
+                  decoration: const InputDecoration(labelText: 'Nome do projeto', border: OutlineInputBorder()),
+                ),
                 const SizedBox(height: 14),
                 Container(
-                  decoration: BoxDecoration(color: AppTheme.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white12)),
+                  decoration: BoxDecoration(
+                    color: AppTheme.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.white12),
+                  ),
                   child: TextField(
                     controller: _codeController,
                     minLines: 16,
@@ -73,15 +103,27 @@ class _JRADevelopmentPageState extends State<JRADevelopmentPage> {
                     autocorrect: false,
                     enableSuggestions: false,
                     style: const TextStyle(fontFamily: 'monospace', fontSize: 13, height: 1.5),
-                    decoration: const InputDecoration(contentPadding: EdgeInsets.all(16), hintText: 'Escreva seu código ou suas anotações...', border: InputBorder.none),
+                    decoration: const InputDecoration(
+                      contentPadding: EdgeInsets.all(16),
+                      hintText: 'Escreva seu código ou suas anotações...',
+                      border: InputBorder.none,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 14),
-                FilledButton.icon(onPressed: _saving ? null : _save, icon: const Icon(Icons.save_outlined), label: Text(_saving ? 'Salvando...' : 'Salvar rascunho')),
+                FilledButton.icon(
+                  onPressed: _saving ? null : _save,
+                  icon: const Icon(Icons.save_outlined),
+                  label: Text(_saving ? 'Salvando...' : 'Salvar rascunho'),
+                ),
                 const SizedBox(height: 10),
-                Text(_status, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                Text(_status, textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white54, fontSize: 12)),
                 const SizedBox(height: 8),
-                const Text('Os rascunhos ficam no armazenamento privado do aplicativo. Este módulo ainda não compila nem executa código.', style: TextStyle(color: Colors.white54, fontSize: 12, height: 1.5)),
+                const Text(
+                  'Os rascunhos ficam no armazenamento privado do aplicativo. Este módulo ainda não compila nem executa código.',
+                  style: TextStyle(color: Colors.white54, fontSize: 12, height: 1.5),
+                ),
               ],
             ),
     );
