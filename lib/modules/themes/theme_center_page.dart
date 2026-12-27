@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/jra_theme.dart';
+import '../../core/audio/jra_sound_service.dart';
 import '../../core/theme/jra_theme_controller.dart';
 
 class JRAThemeCenterPage extends StatelessWidget {
@@ -90,7 +91,7 @@ class JRAThemeCenterPage extends StatelessWidget {
 
                   return InkWell(
                     borderRadius: BorderRadius.circular(15),
-                    onTap: () => controller.selectTheme(item.id),
+                    onTap: () { JRASoundService.instance.themeChange(); controller.selectTheme(item.id); },
                     child: Container(
                       padding: const EdgeInsets.all(13),
                       decoration: BoxDecoration(
