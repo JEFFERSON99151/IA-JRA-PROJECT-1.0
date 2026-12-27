@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/storage/jra_local_database.dart';
 import '../../core/theme/app_theme.dart';
 
 class JRAIntelligencePage extends StatefulWidget {
@@ -10,10 +11,11 @@ class JRAIntelligencePage extends StatefulWidget {
 }
 
 class _JRAIntelligencePageState extends State<JRAIntelligencePage> {
-  static const _key = 'jra_knowledge_items_v1';
+  static const _legacyKey = 'jra_knowledge_items_v1';
   final _title = TextEditingController();
   final _body = TextEditingController();
-  List<String> _items = [];
+  final _database = JRALocalDatabase.instance;
+  List<Map<String, Object?>> _items = [];
   bool _loading = true;
   bool _saving = false;
   String? _loadError;
@@ -26,10 +28,14 @@ class _JRAIntelligencePageState extends State<JRAIntelligencePage> {
 
   Future<void> _load() async {
     try {
+      // One-way import: old SharedPreferences notes remain untouched as backup.
       final prefs = await SharedPreferences.getInstance();
+      final legacy = prefs.getStringList(_legacyKey) ?? const <String>[];
+      await _database.importLegacyKnowledgeNotes(legacy);
+      final items = await _database.getKnowledgeDocuments();
       if (!mounted) return;
       setState(() {
-        _items = prefs.getStringList(_key) ?? [];
+        _items = items;
         _loading = false;
         _loadError = null;
       });
@@ -54,14 +60,17 @@ class _JRAIntelligencePageState extends State<JRAIntelligencePage> {
     }
 
     setState(() => _saving = true);
-    final next = ['$title\n$body', ..._items];
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final saved = await prefs.setStringList(_key, next);
-      if (!saved) throw StateError('Storage write returned false');
+      await _database.saveKnowledgeDocument(
+        title: title,
+        sourceName: 'local_note',
+        mimeType: 'text/plain',
+        extractedText: body,
+      );
+      final items = await _database.getKnowledgeDocuments();
       if (!mounted) return;
       setState(() {
-        _items = next;
+        _items = items;
         _title.clear();
         _body.clear();
         _saving = false;
@@ -76,14 +85,11 @@ class _JRAIntelligencePageState extends State<JRAIntelligencePage> {
     }
   }
 
-  Future<void> _remove(int index) async {
-    if (index < 0 || index >= _items.length) return;
-    final next = [..._items]..removeAt(index);
+  Future<void> _remove(int id) async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final saved = await prefs.setStringList(_key, next);
-      if (!saved) throw StateError('Storage write returned false');
-      if (mounted) setState(() => _items = next);
+      await _database.deleteKnowledgeDocument(id);
+      final items = await _database.getKnowledgeDocuments();
+      if (mounted) setState(() => _items = items);
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -202,9 +208,10 @@ class _JRAIntelligencePageState extends State<JRAIntelligencePage> {
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
                       itemCount: _items.length,
                       itemBuilder: (context, index) {
-                        final parts = _items[index].split('\n');
-                        final title = parts.first;
-                        final content = parts.skip(1).join('\n');
+                        final item = _items[index];
+                        final id = item['id'] as int;
+                        final title = item['title'] as String? ?? 'Sem título';
+                        final content = item['extracted_text'] as String? ?? '';
                         return Card(
                           child: ListTile(
                             leading: const Icon(Icons.lightbulb_outline, color: AppTheme.accent),
@@ -213,7 +220,7 @@ class _JRAIntelligencePageState extends State<JRAIntelligencePage> {
                             trailing: IconButton(
                               tooltip: 'Remover nota',
                               icon: const Icon(Icons.delete_outline),
-                              onPressed: () => _remove(index),
+                              onPressed: () => _remove(id),
                             ),
                           ),
                         );
