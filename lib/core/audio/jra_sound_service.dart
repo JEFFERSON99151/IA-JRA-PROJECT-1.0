@@ -22,7 +22,7 @@ class JRASoundService {
     if (_ready) return;
     _prefs = await SharedPreferences.getInstance();
     _enabled = _prefs?.getBool(_enabledKey) ?? true;
-    _volume = (_prefs?.getDouble(_volumeKey) ?? 0.22).clamp(0.0, 0.45);
+    _volume = (_prefs?.getDouble(_volumeKey) ?? 0.22).clamp(0.0, 0.45).toDouble();
     await _player.setReleaseMode(ReleaseMode.stop);
     _ready = true;
   }
@@ -35,7 +35,7 @@ class JRASoundService {
 
   Future<void> setVolume(double value) async {
     await initialize();
-    _volume = value.clamp(0.0, 0.45);
+    _volume = value.clamp(0.0, 0.45).toDouble();
     await _prefs?.setDouble(_volumeKey, _volume);
   }
 
