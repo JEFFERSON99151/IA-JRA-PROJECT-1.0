@@ -84,11 +84,11 @@ class JRAHandler(BaseHTTPRequestHandler):
                     messages.append({"role": role, "content": content})
             if len(messages) < 2 or messages[-1]["role"] != "user":
                 return self.send_json(400, {"error": "A última mensagem precisa ser do usuário."})
+            # Keep the request minimal for compatibility with reasoning models
+            # and model-specific parameter restrictions in OpenAI-compatible gateways.
             payload = json.dumps({
                 "model": model,
-                "messages": messages,
-                "temperature": 0.7,
-                "max_tokens": 1200
+                "messages": messages
             }).encode("utf-8")
             endpoint = base_url if base_url.endswith("/chat/completions") else base_url + "/chat/completions"
             request = Request(endpoint, data=payload, headers={
@@ -111,10 +111,18 @@ class JRAHandler(BaseHTTPRequestHandler):
         except json.JSONDecodeError:
             self.send_json(400, {"error": "Formato JSON inválido."})
         except HTTPError as error:
+            request_id = error.headers.get("X-Request-Id", "") if error.headers else ""
+            print(f"Kafox HTTP error: status={error.code}; request_id={request_id or 'unavailable'}")
             if error.code in (401, 403):
                 self.send_json(502, {"error": "A autenticação do provedor de IA falhou. Verifique a chave no servidor."})
+            elif error.code == 402:
+                self.send_json(502, {"error": "A conta do provedor está sem saldo para este modelo. Verifique os créditos ou selecione um modelo gratuito."})
+            elif error.code == 404:
+                self.send_json(502, {"error": "O modelo configurado não foi encontrado. Confira o identificador exato em GET /models."})
             elif error.code == 429:
                 self.send_json(429, {"error": "O limite temporário do serviço de IA foi atingido. Aguarde um pouco e tente novamente."})
+            elif error.code == 400:
+                self.send_json(502, {"error": "O provedor recusou os parâmetros da solicitação. Verifique o modelo configurado."})
             else:
                 self.send_json(502, {"error": "O serviço de IA está indisponível no momento."})
         except (TimeoutError, URLError):
