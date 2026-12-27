@@ -127,8 +127,11 @@ class HomePage extends StatelessWidget {
               'Seu ambiente pessoal de inteligência e tecnologia.',
               style: TextStyle(color: Colors.grey.shade500),
             ),
-            const SizedBox(height: 35),
-            _panel(
+            const Spacer(),
+            Center(
+              child: SizedBox(
+                width: double.infinity,
+                child: _panel(
               context,
               icon: Icons.auto_awesome,
               title: 'JRA ASSISTANT',
@@ -136,21 +139,6 @@ class HomePage extends StatelessWidget {
               page: const AssistantPage(),
             ),
             const SizedBox(height: 15),
-            _panel(
-              context,
-              icon: Icons.extension,
-              title: 'SYSTEM MODULES',
-              subtitle: 'Explore os módulos do sistema.',
-              page: const ModulesPage(),
-            ),
-            const SizedBox(height: 15),
-            _panel(
-              context,
-              icon: Icons.settings_outlined,
-              title: 'SYSTEM SETTINGS',
-              subtitle: 'Informações e configurações.',
-              page: const SettingsPage(),
-            ),
             const Spacer(),
             Center(
               child: Text(
