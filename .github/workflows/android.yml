@@ -40,6 +40,9 @@ jobs:
         with:
           cache-read-only: false
 
+      - name: Configure native Android bridge and biometrics
+        run: python tool/configure_android_native.py
+
       - name: Configure network access
         run: |
           python - <<'PYTHON'
