@@ -7,6 +7,7 @@ import '../../core/audio/jra_sound_service.dart';
 import '../ecosystem/jra_vpn_page.dart';
 import '../ecosystem/jra_development_page.dart';
 import '../ecosystem/jra_intelligence_page.dart';
+import '../ecosystem/jra_ops_page.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -585,6 +586,7 @@ class ModulesPage extends StatelessWidget {
           _ecosystemTile(context, Icons.shield_outlined, 'JRA VPN', 'Central de privacidade e conexão segura.', const JRAVpnPage()),
           _ecosystemTile(context, Icons.code, 'JRA DEVELOPMENT', 'Workspace local para projetos e trechos de código.', const JRADevelopmentPage()),
           _ecosystemTile(context, Icons.psychology_alt_outlined, 'JRA INTELLIGENCE', 'Central privada para ideias e conhecimento.', const JRAIntelligencePage()),
+          _ecosystemTile(context, Icons.monitor_heart_outlined, 'JRA OPS CENTER', 'Diagnóstico do backend e estado do motor de IA.', const JRAOpsPage()),
         ],
       ),
     );
