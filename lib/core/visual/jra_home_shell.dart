@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'anonymous_background.dart';
+import 'cyber_video_background.dart';
 
 class JRAHomeShell extends StatelessWidget {
   final Widget child;
@@ -11,8 +12,9 @@ class JRAHomeShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnonymousBackground(
-      child: Stack(
+    return CyberVideoBackground(
+      child: AnonymousBackground(
+        child: Stack(
         fit: StackFit.expand,
         children: [
           child,
@@ -51,6 +53,7 @@ class JRAHomeShell extends StatelessWidget {
             ),
           ),
         ],
+        ),
       ),
     );
   }
