@@ -301,6 +301,9 @@ class _AssistantPageState extends State<AssistantPage> {
     setState(() {
       messages.add(_ChatMessage(text: text, isUser: true));
       conversationHistory.add({'role': 'user', 'content': text});
+      if (conversationHistory.length > 24) {
+        conversationHistory.removeRange(0, conversationHistory.length - 24);
+      }
       isLoading = true;
     });
     controller.clear();
@@ -330,6 +333,9 @@ class _AssistantPageState extends State<AssistantPage> {
       JRASoundService.instance.notification();
       setState(() {
         conversationHistory.add({'role': 'assistant', 'content': reply});
+        if (conversationHistory.length > 24) {
+          conversationHistory.removeRange(0, conversationHistory.length - 24);
+        }
         messages.add(_ChatMessage(text: reply, isUser: false));
       });
     } catch (e) {
