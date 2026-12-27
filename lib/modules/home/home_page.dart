@@ -587,6 +587,29 @@ class ModulesPage extends StatelessWidget {
           _ecosystemTile(context, Icons.code, 'JRA DEVELOPMENT', 'Workspace local para projetos e trechos de código.', const JRADevelopmentPage()),
           _ecosystemTile(context, Icons.psychology_alt_outlined, 'JRA INTELLIGENCE', 'Central privada para ideias e conhecimento.', const JRAIntelligencePage()),
           _ecosystemTile(context, Icons.monitor_heart_outlined, 'JRA OPS CENTER', 'Diagnóstico do backend e estado do motor de IA.', const JRAOpsPage()),
+          const SizedBox(height: 18),
+          const Text('MÓDULOS ORIGINAIS', style: TextStyle(color: AppTheme.accent, letterSpacing: 2, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 12),
+          const _ModuleTile(
+            icon: Icons.auto_awesome,
+            title: 'JRA Assistant',
+            subtitle: 'Interface do assistente',
+          ),
+          const _ModuleTile(
+            icon: Icons.code,
+            title: 'Development',
+            subtitle: 'Espaço para ferramentas de desenvolvimento',
+          ),
+          const _ModuleTile(
+            icon: Icons.memory,
+            title: 'System Core',
+            subtitle: 'Área de expansão do núcleo do sistema',
+          ),
+          const _ModuleTile(
+            icon: Icons.security,
+            title: 'Security',
+            subtitle: 'Área reservada para ferramentas de segurança',
+          ),
         ],
       ),
     );
