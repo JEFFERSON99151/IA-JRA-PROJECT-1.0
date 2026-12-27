@@ -33,11 +33,9 @@ def background(kind, accent, frame):
     top = (4, 7, 13) if kind not in ("hologram", "sunset") else ((224, 237, 247) if kind == "hologram" else (22, 8, 29))
     bottom = (7, 12, 24) if kind != "hologram" else (245, 249, 255)
     im = Image.new("RGB", (W, H))
-    px = im.load()
+    base = ImageDraw.Draw(im)
     for y in range(H):
-        c = mix(top, bottom, y/H)
-        for x in range(W):
-            px[x,y] = c
+        base.line((0,y,W,y), fill=mix(top,bottom,y/H))
     d = ImageDraw.Draw(im, "RGBA")
     rng = random.Random(9200 + THEMES.index(next(v for v in THEMES if v[2] == kind)))
     glow = tuple(accent) + (22,)
