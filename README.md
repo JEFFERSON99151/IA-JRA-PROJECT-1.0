@@ -34,3 +34,16 @@ O chat usa um modelo remoto por meio de um backend Python, sem colocar credencia
 
 O serviço escuta em `0.0.0.0` na porta fornecida por `PORT`.
 Depois de publicar o serviço e escolher um provedor cujos termos permitam o uso pretendido, defina a variável de repositório `JRA_API_BASE_URL` no GitHub com a URL HTTPS pública do serviço (sem barra final). O workflow injeta esse endereço no APK por `--dart-define`.
+
+
+## Ecossistema integrado (branch de desenvolvimento)
+
+A branch `feat/jra-integrated-modules` adiciona três áreas ao System Modules:
+
+- **JRA VPN:** interface de estado e documentação de integração. Não cria túnel nem altera a rede; o cliente WireGuard/Android VpnService ainda precisa ser integrado e testado antes de anunciar proteção VPN.
+- **JRA Development:** editor simples de rascunhos com persistência local. Não executa nem compila código.
+- **JRA Intelligence:** caderno local de conhecimento com criação e remoção de notas.
+
+Os dados desses dois últimos módulos ficam no armazenamento privado do app via SharedPreferences. A integração preserva o chat existente e mantém credenciais exclusivamente no backend.
+
+Esta branch dispara o workflow Android para validar a compilação. Não foi mesclada em `main`; aguarda build e revisão antes de qualquer publicação.
