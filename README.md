@@ -11,3 +11,9 @@ Aplicativo Android desenvolvido com Flutter.
 
 ## Estado
 Versão inicial: estrutura e interface visual.
+
+## Recursos visuais e licenças
+
+- Fundo animado: “Cyberpunk Glitch – Motion Background Effect Loop”, Free Stock Footage Archive, 1920×1080. Licença Creative Commons Attribution 4.0 International (CC BY 4.0); atribuição ao autor e link para a página original são necessários. O vídeo é baixado durante o build Android e incluído no APK.
+- Página do recurso: https://freestockfootagearchive.com/cyberpunk-glitch-motion-background-effect-loop/
+- Licença: https://creativecommons.org/licenses/by/4.0/
