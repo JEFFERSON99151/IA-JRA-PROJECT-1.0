@@ -311,7 +311,7 @@ class _AssistantPageState extends State<AssistantPage> {
     final client = HttpClient();
     try {
       final request = await client.postUrl(
-        Uri.parse('http://127.0.0.1:8000/chat'),
+        _chatUri,
       ).timeout(const Duration(seconds: 15));
       request.headers.contentType = ContentType.json;
       request.write(jsonEncode({'messages': conversationHistory}));
@@ -323,7 +323,7 @@ class _AssistantPageState extends State<AssistantPage> {
       final data = jsonDecode(body);
 
       if (response.statusCode != 200) {
-        throw Exception(data['error'] ?? 'Erro Qronos');
+        throw Exception(data['error'] ?? 'Erro no serviço de IA');
       }
 
       final reply = (data['reply'] ?? '').toString().trim();
@@ -418,21 +418,37 @@ class _AssistantPageState extends State<AssistantPage> {
               vertical: 10,
             ),
             color: AppTheme.surface,
-            child: const Row(
+            child: Row(
               children: [
                 Icon(
                   Icons.circle,
-                  color: Colors.orange,
+                  color: aiReady ? Colors.greenAccent : (serverOnline ? Colors.orangeAccent : Colors.redAccent),
                   size: 9,
                 ),
-                SizedBox(width: 9),
-                Text(
-                  'OFFLINE  •  API NÃO CONFIGURADA',
-                  style: TextStyle(
-                    color: Colors.white60,
-                    fontSize: 10,
-                    letterSpacing: 1.2,
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    checkingServer
+                        ? 'VERIFICANDO SERVIDOR JRA...'
+                        : aiReady
+                            ? 'ONLINE  •  IA JRA ATIVA'
+                            : serverOnline
+                                ? 'SERVIDOR ONLINE  •  API PENDENTE'
+                                : jraApiBaseUrl.trim().isEmpty
+                                    ? 'AGUARDANDO CONFIGURAÇÃO DO SERVIDOR'
+                                    : 'SERVIDOR INDISPONÍVEL',
+                    style: const TextStyle(
+                      color: Colors.white60,
+                      fontSize: 10,
+                      letterSpacing: 1.1,
+                    ),
                   ),
+                ),
+                IconButton(
+                  tooltip: 'Verificar conexão',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: checkingServer ? null : _checkServer,
+                  icon: const Icon(Icons.refresh, size: 16, color: Colors.white54),
                 ),
               ],
             ),
