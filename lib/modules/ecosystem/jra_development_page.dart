@@ -30,8 +30,8 @@ class _JRADevelopmentPageState extends State<JRADevelopmentPage> {
       setState(() {
         _nameController.text = prefs.getString('${_storageKey}_name') ?? 'Meu primeiro projeto';
         _codeController.text = prefs.getString(_storageKey) ??
-            '// Bem-vindo ao JRA Development Studio\\n'
-            '// Escreva suas ideias e organize seus trechos de código aqui.\\n';
+            '// Bem-vindo ao JRA Development Studio\n'
+            '// Escreva suas ideias e organize seus trechos de código aqui.\n';
         _loading = false;
         _status = 'Rascunho local disponível neste dispositivo.';
       });
