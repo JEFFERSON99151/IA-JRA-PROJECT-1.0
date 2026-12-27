@@ -16,16 +16,17 @@ class _JRAOpsPageState extends State<JRAOpsPage> {
   bool? _online;
   bool? _aiReady;
   int? _latencyMs;
+  double? _uptimeSeconds;
   String? _error;
   DateTime? _checkedAt;
 
-  Uri? get _healthUri {
+  Uri? get _pingUri {
     final configured = jraApiBaseUrl.trim();
     if (configured.isEmpty) return null;
     final normalized = configured.endsWith('/')
         ? configured.substring(0, configured.length - 1)
         : configured;
-    final uri = Uri.tryParse('$normalized/health');
+    final uri = Uri.tryParse('$normalized/ping');
     if (uri == null || !uri.hasScheme || !uri.hasAuthority ||
         (uri.scheme != 'https' && uri.scheme != 'http')) {
       return null;
@@ -45,11 +46,12 @@ class _JRAOpsPageState extends State<JRAOpsPage> {
       _checking = true;
       _error = null;
     });
-    final uri = _healthUri;
+    final uri = _pingUri;
     if (uri == null) {
       setState(() {
         _online = false;
         _aiReady = false;
+        _uptimeSeconds = null;
         _error = 'URL do backend ausente ou inválida na configuração do aplicativo.';
         _checkedAt = DateTime.now();
         _checking = false;
@@ -74,6 +76,9 @@ class _JRAOpsPageState extends State<JRAOpsPage> {
         _online = response.statusCode == HttpStatus.ok && decoded['status'] == 'online';
         _aiReady = _online == true && decoded['ai_ready'] == true;
         _latencyMs = stopwatch.elapsedMilliseconds;
+        _uptimeSeconds = decoded['uptime_seconds'] is num
+            ? (decoded['uptime_seconds'] as num).toDouble()
+            : null;
         _checkedAt = DateTime.now();
         if (response.statusCode != HttpStatus.ok) {
           _error = 'O servidor respondeu com HTTP ${response.statusCode}.';
@@ -98,6 +103,7 @@ class _JRAOpsPageState extends State<JRAOpsPage> {
     setState(() {
       _online = false;
       _aiReady = false;
+      _uptimeSeconds = null;
       _error = message;
       _checkedAt = DateTime.now();
       _latencyMs = null;
@@ -143,6 +149,7 @@ class _JRAOpsPageState extends State<JRAOpsPage> {
                 const SizedBox(height: 12),
                 _metric('Motor de IA', _aiReady == null ? 'Não verificado' : _aiReady! ? 'Configurado' : 'Pendente'),
                 _metric('Latência', _latencyMs == null ? '—' : '$_latencyMs ms'),
+                _metric('Uptime do servidor', _uptimeSeconds == null ? '—' : _formatUptime(_uptimeSeconds!)),
                 _metric('Última verificação', _checkedAt == null ? '—' : TimeOfDay.fromDateTime(_checkedAt!).format(context)),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
@@ -165,7 +172,7 @@ class _JRAOpsPageState extends State<JRAOpsPage> {
             contentPadding: EdgeInsets.zero,
             leading: Icon(Icons.security_outlined, color: AppTheme.accent),
             title: Text('Diagnóstico seguro'),
-            subtitle: Text('Consulta somente a rota pública /health. Não envia mensagens, não lê variáveis secretas e não exibe chaves de API.', style: TextStyle(color: Colors.white54, height: 1.4)),
+            subtitle: Text('Consulta somente a rota pública /ping. Não envia mensagens, não lê variáveis secretas e não exibe chaves de API.', style: TextStyle(color: Colors.white54, height: 1.4)),
           ),
           const Divider(color: Colors.white12),
           const ListTile(
@@ -177,6 +184,16 @@ class _JRAOpsPageState extends State<JRAOpsPage> {
         ],
       ),
     );
+  }
+
+  String _formatUptime(double seconds) {
+    final total = seconds.floor();
+    final hours = total ~/ 3600;
+    final minutes = (total % 3600) ~/ 60;
+    final secs = total % 60;
+    if (hours > 0) return '${hours}h ${minutes}m';
+    if (minutes > 0) return '${minutes}m ${secs}s';
+    return '${secs}s';
   }
 
   Widget _metric(String label, String value) => Padding(
