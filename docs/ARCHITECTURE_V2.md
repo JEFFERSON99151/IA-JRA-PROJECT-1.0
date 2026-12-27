@@ -15,6 +15,7 @@ permanecem como base. Nenhuma tela ou módulo original é removido.
   Android Keystore. A API de cofre exige autenticação local antes de operações
   de leitura/escrita/remoção.
 - `local_auth`: autenticação biométrica ou credencial de desbloqueio do aparelho.
+- Tela JRA Security Vault integrada às configurações para salvar, ler e remover credenciais após autenticação local.
 - `MethodChannel("jra/native")`: telemetria somente leitura de CPU, RAM,
   bateria e identificação do dispositivo. Nenhuma execução arbitrária de shell.
 - `FlutterFragmentActivity`: host Android exigido pelo fluxo de autenticação.
@@ -24,6 +25,8 @@ permanecem como base. Nenhuma tela ou módulo original é removido.
 
 ### Persistência
 - SharedPreferences continua reservado a preferências pequenas.
+- As notas antigas do JRA Intelligence são importadas de forma idempotente para SQLite; a chave antiga permanece intacta como cópia de segurança.
+- O JRA Assistant salva mensagens localmente e restaura a conversa mais recente; limpar a tela inicia uma nova conversa sem apagar o histórico anterior.
 - SQLite usa schema versionado e tabelas independentes para conversas,
   prompts, telemetria e documentos.
 - A busca RAG desta etapa é lexical local (LIKE com parâmetros). Ainda não é
@@ -82,8 +85,7 @@ flutter build apk --release --dart-define=JRA_API_BASE_URL=https://ia-jra-api.on
 
 ## Itens ainda não ativados
 
-- Supabase: ainda não conectado; sincronização em nuvem deve ser opt-in e usar
-  RLS antes de armazenar conversas.
+- Supabase Flutter v3: cliente de sincronização opcional preparado por `JRA_SUPABASE_URL` e `JRA_SUPABASE_PUBLISHABLE_KEY`. Sem essas definições, o app segue offline. O bootstrap SQL aplica RLS e restringe cada backup ao próprio `auth.uid()`. A sincronização exige sessão autenticada; ainda não há tela de login nem projeto Supabase vinculado.
 - Rust/C++ FFI: não há biblioteca nativa compilada nesta etapa. A ponte Kotlin
   cobre apenas telemetria nativa segura.
 - PDF: o banco armazena texto extraído, mas a extração de PDF e seleção de
