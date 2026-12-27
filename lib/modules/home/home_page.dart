@@ -37,6 +37,67 @@ class HomePage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+          // JRA_RETURN_BANNER_V1
+          Padding(
+            padding: const EdgeInsets.only(bottom: 22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ShaderMask(
+                  blendMode: BlendMode.srcIn,
+                  shaderCallback: (bounds) =>
+                      const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xFFFFFFFF),
+                      Color(0xFFBFC2CC),
+                      Color(0xFFF4F1E9),
+                      Color(0xFF858995),
+                      Color(0xFFE4E5EB),
+                    ],
+                    stops: [0.0, 0.24, 0.48, 0.73, 1.0],
+                  ).createShader(bounds),
+                  child: const Text(
+                    'O projeto voltará',
+                    maxLines: 2,
+                    overflow: TextOverflow.visible,
+                    style: TextStyle(
+                      fontFamily: 'serif',
+                      fontSize: 25,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.8,
+                      height: 1.2,
+                      shadows: [
+                        Shadow(
+                          color: Color(0x806D6685),
+                          blurRadius: 12,
+                          offset: Offset(0, 3),
+                        ),
+                        Shadow(
+                          color: Color(0x40FFFFFF),
+                          blurRadius: 2,
+                          offset: Offset(0, -1),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 7),
+                const Text(
+                  'Jefferson Rhuan de Andrade',
+                  style: TextStyle(
+                    color: Color(0xFFAAA7B8),
+                    fontFamily: 'serif',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: 1.7,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
             const SizedBox(height: 25),
             const Text(
               'PROJECT 1.1',
