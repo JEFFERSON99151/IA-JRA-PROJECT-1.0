@@ -11,7 +11,7 @@ void main() {
     test('every preset can produce a Flutter ThemeData', () {
       for (final preset in JRAThemeEngine.themes) {
         expect(preset.name.trim(), isNotEmpty);
-        expect(preset.theme.colorScheme.primary, isA<Color>());
+        expect(preset.theme.colorScheme.primary, isNotNull);
       }
     });
 
