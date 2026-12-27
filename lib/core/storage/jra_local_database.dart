@@ -113,7 +113,7 @@ class JRALocalDatabase {
       where: 'conversation_id = ?',
       whereArgs: [conversationId],
       orderBy: 'created_at ASC, id ASC',
-      limit: limit.clamp(1, 2000),
+      limit: limit.clamp(1, 2000).toInt(),
     );
   }
 
@@ -170,7 +170,7 @@ class JRALocalDatabase {
     return db.query(
       'ops_logs',
       orderBy: 'created_at DESC, id DESC',
-      limit: limit.clamp(1, 1000),
+      limit: limit.clamp(1, 1000).toInt(),
     );
   }
 
@@ -214,7 +214,7 @@ class JRALocalDatabase {
       where: where,
       whereArgs: args,
       orderBy: 'created_at DESC',
-      limit: limit.clamp(1, 20),
+      limit: limit.clamp(1, 20).toInt(),
     );
   }
 
