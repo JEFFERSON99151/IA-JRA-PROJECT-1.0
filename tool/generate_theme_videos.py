@@ -3,7 +3,7 @@
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import math, os, random, subprocess
 
-W, H, FPS, FRAMES = 540, 960, 18, 72
+W, H, FPS, FRAMES = 1080, 1920, 24, 120
 OUT = "assets/videos"
 os.makedirs(OUT, exist_ok=True)
 FONT_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
@@ -135,7 +135,7 @@ for name, accent, kind in THEMES:
     subprocess.run([
         "ffmpeg","-hide_banner","-loglevel","error","-y",
         "-framerate",str(FPS),"-i",os.path.join(temp,"%03d.jpg"),
-        "-c:v","libx264","-preset","veryfast","-crf","27",
+        "-c:v","libx264","-preset","medium","-crf","20",
         "-pix_fmt","yuv420p","-movflags","+faststart","-an",raw
     ],check=True)
     for f in os.listdir(temp):
