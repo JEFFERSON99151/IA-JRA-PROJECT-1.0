@@ -86,7 +86,13 @@ jobs:
       - name: Install Android NDK
         run: |
           set -euo pipefail
+          # sdkmanager closes stdin after accepting all licenses; ignore yes SIGPIPE,
+          # while still failing if sdkmanager itself returns a non-zero status.
+          set +o pipefail
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+          license_status=${PIPESTATUS[1]}
+          set -o pipefail
+          test "$license_status" -eq 0
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018"
           test -d "$ANDROID_HOME/ndk/27.2.12479018"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
