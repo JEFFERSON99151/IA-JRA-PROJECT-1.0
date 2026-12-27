@@ -111,11 +111,15 @@ jobs:
           cargo test --manifest-path native/jra_native/Cargo.toml
 
       - name: Build Rust shared libraries for Android ABIs
+        working-directory: native/jra_native
         run: |
-          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o android/app/src/main/jniLibs build --manifest-path native/jra_native/Cargo.toml --release
-          test -s android/app/src/main/jniLibs/arm64-v8a/libjra_native.so
-          test -s android/app/src/main/jniLibs/armeabi-v7a/libjra_native.so
-          test -s android/app/src/main/jniLibs/x86_64/libjra_native.so
+          set -euo pipefail
+          NATIVE_OUTPUT="$GITHUB_WORKSPACE/android/app/src/main/jniLibs"
+          mkdir -p "$NATIVE_OUTPUT"
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -o "$NATIVE_OUTPUT" build --release
+          test -s "$NATIVE_OUTPUT/arm64-v8a/libjra_native.so"
+          test -s "$NATIVE_OUTPUT/armeabi-v7a/libjra_native.so"
+          test -s "$NATIVE_OUTPUT/x86_64/libjra_native.so"
 
       - name: Resolve Flutter dependencies
         run: flutter pub get
