@@ -130,15 +130,15 @@ def main():
     if gradle is None:
         raise SystemExit("App Gradle file not found.")
     config = gradle.read_text(encoding="utf-8")
-    if re.search(r"minSdk\s*(?:=|Version\\s+)\\s*23", config) is None:
+    if re.search(r"minSdk\s*(?:=|Version\s+)\s*23", config) is None:
         if "minSdk = flutter.minSdkVersion" in config:
             config = config.replace("minSdk = flutter.minSdkVersion", "minSdk = 23", 1)
         elif "minSdkVersion flutter.minSdkVersion" in config:
             config = config.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 23", 1)
-        elif re.search(r"minSdk\s*=\\s*\\d+", config) is None:
+        elif re.search(r"minSdk\s*=\s*\d+", config) is None:
             raise SystemExit("Could not safely set Android minSdk to 23.")
         else:
-            config = re.sub(r"minSdk\s*=\\s*\\d+", "minSdk = 23", config, count=1)
+            config = re.sub(r"minSdk\s*=\s*\d+", "minSdk = 23", config, count=1)
     gradle.write_text(config, encoding="utf-8")
 
     print("Native JRA bridge configured:")
