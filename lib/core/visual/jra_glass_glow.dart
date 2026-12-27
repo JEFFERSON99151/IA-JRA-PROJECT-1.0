@@ -59,10 +59,10 @@ class _JRAGlassGlowState extends State<JRAGlassGlow>
             ),
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: widget.color.withValues(alpha: 0.055),
+                color: widget.color.withOpacity(0.055),
                 border: Border.all(
                   color: widget.borderColor ??
-                      widget.color.withValues(alpha: 0.32),
+                      widget.color.withOpacity(0.32),
                 ),
                 borderRadius: BorderRadius.circular(widget.radius),
               ),
@@ -110,10 +110,10 @@ class _JraGlowPainter extends CustomPainter {
       ..setFloat(0, size.width)
       ..setFloat(1, size.height)
       ..setFloat(2, animation.value * 6.283185307)
-      ..setFloat(3, color.r)
-      ..setFloat(4, color.g)
-      ..setFloat(5, color.b)
-      ..setFloat(6, color.a);
+      ..setFloat(3, color.red / 255.0)
+      ..setFloat(4, color.green / 255.0)
+      ..setFloat(5, color.blue / 255.0)
+      ..setFloat(6, color.opacity);
     canvas.drawRect(
       Offset.zero & size,
       Paint()..shader = shader,
