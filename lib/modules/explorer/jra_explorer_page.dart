@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/audio/jra_sound_service.dart';
 
 class JRAExplorerPage extends StatelessWidget {
   const JRAExplorerPage({super.key});
@@ -35,6 +36,7 @@ class JRAExplorerPage extends StatelessWidget {
                 subtitle: Text(tool.$3),
                 trailing: const Icon(Icons.arrow_forward_ios, size: 15),
                 onTap: () {
+                  JRASoundService.instance.click();
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(content: Text('${tool.$1}: módulo em expansão')),
                   );
