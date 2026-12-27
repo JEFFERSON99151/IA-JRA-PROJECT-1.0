@@ -84,9 +84,13 @@ jobs:
           test "$(find assets/audio -maxdepth 1 -name '*.wav' | wc -l)" -eq 5
 
       - name: Install Android NDK
-        uses: android-actions/setup-android@v3
-        with:
-          ndk-version: 27.2.12479018
+        run: |
+          set -euo pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018"
+          test -d "$ANDROID_HOME/ndk/27.2.12479018"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "Installed NDK successfully."
 
       - name: Install Rust toolchain and Android targets
         run: |
