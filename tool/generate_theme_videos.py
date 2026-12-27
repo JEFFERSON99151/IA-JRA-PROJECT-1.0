@@ -44,8 +44,8 @@ def background(kind, accent, frame):
         chars = "01ABCDEFGHIJKLMNOPQRSTUVWXYZ{}[]<>/*+-="
         for col in range(cols):
             x = col * 18 + 4
-            speed = 1 + (col % 5) * .33
-            head = ((col * 97 + frame * speed * 18) % (H + 260)) - 120
+            speed = 1 + (col % 5)
+            head = ((col * 97 + t * (H + 260) * speed) % (H + 260)) - 120
             length = 7 + col % 10
             for j in range(length):
                 y = int(head - j * 19)
@@ -81,14 +81,14 @@ def background(kind, accent, frame):
             r1, r2 = 205, 238
             d.line((cx+math.cos(a)*r1,cy+math.sin(a)*r1,cx+math.cos(a)*r2,cy+math.sin(a)*r2),fill=(*accent,110),width=2)
         for i in range(18):
-            x=(i*73+frame*7)%W; y=(i*131-frame*5)%H
+            x=(i*73+t*W)%W; y=(i*131-t*H)%H
             d.ellipse((x-2,y-2,x+2,y+2),fill=(*accent,150))
         for y in range(90,H,110):
             d.line((22,y,115,y),fill=(*accent,65),width=1)
             d.line((W-115,y+26,W-22,y+26),fill=(*accent,65),width=1)
         if kind == "ice":
             for i in range(12):
-                x=(i*61+frame*2)%W
+                x=(i*61+t*W)%W
                 d.polygon([(x,0),(x+18,70),(x-14,145)],outline=(*accent,70))
     elif kind == "hex":
         size=32
@@ -99,20 +99,20 @@ def background(kind, accent, frame):
                 pulse= int(25+35*(.5+.5*math.sin(t*math.tau+col*.4+row*.3)))
                 pts=[(x+size*math.cos(math.tau*k/6),y+size*math.sin(math.tau*k/6)) for k in range(6)]
                 d.line(pts+[pts[0]],fill=(*accent,pulse),width=2)
-        y=int((frame*14)%(H+100))-50
+        y=int((t*(H+100))%(H+100))-50
         d.line((0,y,W,y),fill=(*accent,130),width=3)
     elif kind == "circuit":
         for i in range(22):
             x=(i*47)%W; y=(i*89)%H
             length=60+(i%4)*35
             direction=1 if i%2 else -1
-            y2=(y+frame*direction*5)%H
+            y2=(y+t*H*direction*(1+i%3))%H
             d.line((x,y2,x,y2+length),fill=(*accent,90),width=2)
             d.line((x,y2+length,x+((i%5)-2)*18,y2+length),fill=(*accent,65),width=2)
             d.ellipse((x-3,y2-3,x+3,y2+3),fill=(*accent,170))
     elif kind == "glitch":
         for i in range(22):
-            y=(i*47+frame*13)%H
+            y=(i*47+t*H)%H
             x=int((math.sin(i*3+t*math.tau)*.5+.5)*W*.7)
             width=40+(i*31)%210
             d.rectangle((x,y,x+width,y+2),fill=(*accent,65))
