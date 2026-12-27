@@ -103,6 +103,17 @@ class JRALocalDatabase {
     });
   }
 
+  Future<String?> getLatestConversationId() async {
+    final db = await database;
+    final rows = await db.query(
+      'chat_messages',
+      columns: ['conversation_id'],
+      orderBy: 'created_at DESC, id DESC',
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.first['conversation_id'] as String?;
+  }
+
   Future<List<Map<String, Object?>>> getMessages(
     String conversationId, {
     int limit = 500,
