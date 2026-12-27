@@ -3,6 +3,7 @@ import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+from urllib.parse import urlparse
 
 SYSTEM_INSTRUCTION = (
     "Você é a JRA, assistente de inteligência do aplicativo IA JRA PROJECT. "
@@ -60,6 +61,7 @@ class JRAHandler(BaseHTTPRequestHandler):
         if self.normalized_path() != "/chat":
             return self.send_json(404, {"error": "Rota não encontrada"})
         base_url, api_key, model = self.provider_config()
+        print(f"JRA chat received; provider_host={urlparse(base_url).netloc or 'missing'}; model={model or 'missing'}; key_present={bool(api_key)}; key_length={len(api_key)}")
         if not (base_url and api_key and model):
             return self.send_json(503, {
                 "error": "O servidor está online, mas o provedor de IA ainda não foi configurado."
@@ -112,7 +114,11 @@ class JRAHandler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Formato JSON inválido."})
         except HTTPError as error:
             request_id = error.headers.get("X-Request-Id", "") if error.headers else ""
-            print(f"Kafox HTTP error: status={error.code}; request_id={request_id or 'unavailable'}")
+            try:
+                provider_error = error.read().decode("utf-8", errors="replace")[:600]
+            except Exception:
+                provider_error = "unavailable"
+            print(f"Kafox HTTP error: status={error.code}; request_id={request_id or 'unavailable'}; body={provider_error}")
             if error.code in (401, 403):
                 self.send_json(502, {"error": "A autenticação do provedor de IA falhou. Verifique a chave no servidor."})
             elif error.code == 402:
