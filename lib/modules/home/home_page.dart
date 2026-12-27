@@ -2,11 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/audio/jra_sound_service.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
   void _open(BuildContext context, Widget page) {
+    JRASoundService.instance.navigation();
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => page),
@@ -284,12 +286,14 @@ class _AssistantPageState extends State<AssistantPage> {
       if (reply.isEmpty) throw Exception('Resposta vazia');
 
       if (!mounted) return;
+      JRASoundService.instance.notification();
       setState(() {
         conversationHistory.add({'role': 'assistant', 'content': reply});
         messages.add(_ChatMessage(text: reply, isUser: false));
       });
     } catch (e) {
       if (!mounted) return;
+      JRASoundService.instance.alert();
       setState(() {
         messages.add(_ChatMessage(
           text: 'Falha na conexão: $e',
@@ -349,6 +353,7 @@ class _AssistantPageState extends State<AssistantPage> {
             tooltip: 'Limpar conversa',
             icon: const Icon(Icons.delete_outline),
             onPressed: () {
+              JRASoundService.instance.click();
               setState(() {
                 messages.clear();
                 conversationHistory.clear();
@@ -476,7 +481,7 @@ class _AssistantPageState extends State<AssistantPage> {
                     shape: BoxShape.circle,
                   ),
                   child: IconButton(
-                    onPressed: _sendMessage,
+                    onPressed: () { JRASoundService.instance.click(); _sendMessage(); },
                     icon: const Icon(
                       Icons.send_rounded,
                       color: Colors.white,
