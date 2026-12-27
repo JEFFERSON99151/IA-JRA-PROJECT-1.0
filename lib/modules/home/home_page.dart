@@ -4,6 +4,10 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/config/jra_config.dart';
 import '../../core/audio/jra_sound_service.dart';
+import '../ecosystem/jra_vpn_page.dart';
+import '../ecosystem/jra_development_page.dart';
+import '../ecosystem/jra_intelligence_page.dart';
+import '../ecosystem/jra_ops_page.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -123,29 +127,18 @@ class HomePage extends StatelessWidget {
               'Seu ambiente pessoal de inteligência e tecnologia.',
               style: TextStyle(color: Colors.grey.shade500),
             ),
-            const SizedBox(height: 35),
-            _panel(
-              context,
-              icon: Icons.auto_awesome,
-              title: 'JRA ASSISTANT',
-              subtitle: 'Acesse seu ambiente de inteligência.',
-              page: const AssistantPage(),
-            ),
-            const SizedBox(height: 15),
-            _panel(
-              context,
-              icon: Icons.extension,
-              title: 'SYSTEM MODULES',
-              subtitle: 'Explore os módulos do sistema.',
-              page: const ModulesPage(),
-            ),
-            const SizedBox(height: 15),
-            _panel(
-              context,
-              icon: Icons.settings_outlined,
-              title: 'SYSTEM SETTINGS',
-              subtitle: 'Informações e configurações.',
-              page: const SettingsPage(),
+            const Spacer(),
+            Center(
+              child: SizedBox(
+                width: double.infinity,
+                child: _panel(
+                  context,
+                  icon: Icons.auto_awesome,
+                  title: 'JRA ASSISTANT',
+                  subtitle: 'Acesse seu ambiente de inteligência.',
+                  page: const AssistantPage(),
+                ),
+              ),
             ),
             const Spacer(),
             Center(
@@ -563,34 +556,65 @@ class _AssistantPageState extends State<AssistantPage> {
 class ModulesPage extends StatelessWidget {
   const ModulesPage({super.key});
 
+  void _open(BuildContext context, Widget page) {
+    JRASoundService.instance.navigation();
+    Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('SYSTEM MODULES')),
       body: ListView(
-        padding: const EdgeInsets.all(22),
-        children: const [
-          _ModuleTile(
+        padding: const EdgeInsets.all(18),
+        children: [
+          const Text('ECOSSISTEMA IA JRA', style: TextStyle(color: AppTheme.accent, letterSpacing: 2, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          const Text('Quatro módulos integrados ao seu projeto.', style: TextStyle(color: Colors.white54)),
+          const SizedBox(height: 18),
+          _ecosystemTile(context, Icons.shield_outlined, 'JRA VPN', 'Central de privacidade e conexão segura.', const JRAVpnPage()),
+          _ecosystemTile(context, Icons.code, 'JRA DEVELOPMENT', 'Workspace local para projetos e trechos de código.', const JRADevelopmentPage()),
+          _ecosystemTile(context, Icons.psychology_alt_outlined, 'JRA INTELLIGENCE', 'Central privada para ideias e conhecimento.', const JRAIntelligencePage()),
+          _ecosystemTile(context, Icons.monitor_heart_outlined, 'JRA OPS CENTER', 'Diagnóstico do backend e estado do motor de IA.', const JRAOpsPage()),
+          const SizedBox(height: 18),
+          const Text('MÓDULOS ORIGINAIS', style: TextStyle(color: AppTheme.accent, letterSpacing: 2, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 12),
+          const _ModuleTile(
             icon: Icons.auto_awesome,
             title: 'JRA Assistant',
             subtitle: 'Interface do assistente',
           ),
-          _ModuleTile(
+          const _ModuleTile(
             icon: Icons.code,
             title: 'Development',
             subtitle: 'Espaço para ferramentas de desenvolvimento',
           ),
-          _ModuleTile(
+          const _ModuleTile(
             icon: Icons.memory,
             title: 'System Core',
             subtitle: 'Área de expansão do núcleo do sistema',
           ),
-          _ModuleTile(
+          const _ModuleTile(
             icon: Icons.security,
             title: 'Security',
             subtitle: 'Área reservada para ferramentas de segurança',
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _ecosystemTile(BuildContext context, IconData icon, String title, String subtitle, Widget page) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 13),
+      color: AppTheme.surface,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 17, vertical: 10),
+        leading: Icon(icon, color: AppTheme.accent, size: 29),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: .7)),
+        subtitle: Padding(padding: const EdgeInsets.only(top: 5), child: Text(subtitle, style: const TextStyle(color: Colors.white54))),
+        trailing: const Icon(Icons.arrow_forward_ios, size: 15, color: Colors.white54),
+        onTap: () => _open(context, page),
       ),
     );
   }
