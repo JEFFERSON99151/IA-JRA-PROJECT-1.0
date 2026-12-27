@@ -3,7 +3,7 @@
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 import math, os, random, subprocess
 
-W, H, FPS, FRAMES = 540, 960, 12, 48
+W, H, FPS, FRAMES = 540, 960, 18, 72
 OUT = "assets/videos"
 os.makedirs(OUT, exist_ok=True)
 FONT_PATH = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
@@ -41,7 +41,7 @@ def background(kind, accent, frame):
     glow = tuple(accent) + (22,)
     if kind in ("matrix", "redcode", "monochrome"):
         cols = 32
-        chars = "01アイウエオカキクケコサシスセソタチツテトナニヌネノ"
+        chars = "01ABCDEFGHIJKLMNOPQRSTUVWXYZ{}[]<>/*+-="
         for col in range(cols):
             x = col * 18 + 4
             speed = 1 + (col % 5) * .33
