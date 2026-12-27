@@ -12,8 +12,6 @@ Aplicativo Android desenvolvido com Flutter.
 ## Estado
 Versão inicial: estrutura e interface visual.
 
-## Recursos visuais e licenças
+## Fundos animados por tema
 
-- Fundo animado: “Cyberpunk Glitch – Motion Background Effect Loop”, Free Stock Footage Archive, 1920×1080. Licença Creative Commons Attribution 4.0 International (CC BY 4.0); atribuição ao autor e link para a página original são necessários. O vídeo é baixado durante o build Android e incluído no APK.
-- Página do recurso: https://freestockfootagearchive.com/cyberpunk-glitch-motion-background-effect-loop/
-- Licença: https://creativecommons.org/licenses/by/4.0/
+O JRA gera e empacota doze loops MP4 próprios durante o build Android. Cada tema seleciona seu arquivo de vídeo dedicado; os loops são renderizados em 540×960, 12 fps, sem áudio, e ficam disponíveis offline depois da instalação. Os estilos incluem chuva de caracteres Matrix, HUD futurista, grade neon, holograma claro, circuitos, hexágonos, gelo, metal, glitch e variações cromáticas independentes.
