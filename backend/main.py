@@ -16,11 +16,16 @@ MAX_BODY = 256 * 1024
 MAX_MESSAGES = 24
 MAX_MESSAGE_CHARS = 8000
 
+
 class JRAHandler(BaseHTTPRequestHandler):
-    server_version = "JRA-API/1.0"
+    server_version = "JRA-API/1.1"
 
     def log_message(self, fmt, *args):
         print("%s - %s" % (self.address_string(), fmt % args))
+
+    def normalized_path(self):
+        # Ignora barra final e query string para aceitar /health e /health/
+        return self.path.split("?", 1)[0].rstrip("/") or "/"
 
     def send_json(self, status, data):
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
@@ -39,7 +44,8 @@ class JRAHandler(BaseHTTPRequestHandler):
         return base_url, api_key, model
 
     def do_GET(self):
-        if self.path not in ("/health", "/"):
+        path = self.normalized_path()
+        if path not in ("/health", "/"):
             return self.send_json(404, {"error": "Rota não encontrada"})
         base_url, api_key, model = self.provider_config()
         ready = bool(base_url and api_key and model)
@@ -51,7 +57,7 @@ class JRAHandler(BaseHTTPRequestHandler):
         })
 
     def do_POST(self):
-        if self.path != "/chat":
+        if self.normalized_path() != "/chat":
             return self.send_json(404, {"error": "Rota não encontrada"})
         base_url, api_key, model = self.provider_config()
         if not (base_url and api_key and model):
@@ -115,6 +121,7 @@ class JRAHandler(BaseHTTPRequestHandler):
             self.send_json(504, {"error": "O serviço de IA demorou para responder. Tente novamente."})
         except Exception:
             self.send_json(500, {"error": "O servidor encontrou um erro inesperado."})
+
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8000"))
