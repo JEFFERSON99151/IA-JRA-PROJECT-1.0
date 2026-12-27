@@ -3,7 +3,7 @@ name: Build Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/jra-discreet-audio-system, feat/jra-integrated-modules]
+    branches: [main, feature/jra-discreet-audio-system, feat/jra-integrated-modules, v2/architecture-foundation]
   pull_request:
     branches: [main]
 
@@ -19,6 +19,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Test backend routes
+        run: python -m unittest discover -s backend -p 'test_*.py' -v
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -32,7 +35,6 @@ jobs:
       - name: Generate Android project
         run: flutter create --platforms=android --project-name ia_jra_project --org com.jra --no-pub .
 
-      # The Android folder is generated above, so configure Gradle caching afterwards.
       - name: Cache Gradle dependencies
         uses: gradle/actions/setup-gradle@v4
         with:
