@@ -218,6 +218,52 @@ class JRALocalDatabase {
     );
   }
 
+  Future<void> importLegacyKnowledgeNotes(List<String> notes) async {
+    if (notes.isEmpty) return;
+    final db = await database;
+    await db.transaction((txn) async {
+      for (final note in notes) {
+        final parts = note.split('\n');
+        final title = parts.isEmpty ? 'Nota importada' : parts.first.trim();
+        final body = parts.skip(1).join('\n').trim();
+        if (title.isEmpty || body.isEmpty) continue;
+        final existing = await txn.query(
+          'knowledge_documents',
+          columns: ['id'],
+          where: 'source_name = ? AND title = ? AND extracted_text = ?',
+          whereArgs: ['legacy_shared_preferences', title, body],
+          limit: 1,
+        );
+        if (existing.isNotEmpty) continue;
+        await txn.insert('knowledge_documents', {
+          'title': title,
+          'source_name': 'legacy_shared_preferences',
+          'mime_type': 'text/plain',
+          'extracted_text': body,
+          'created_at': _now(),
+        });
+      }
+    });
+  }
+
+  Future<List<Map<String, Object?>>> getKnowledgeDocuments() async {
+    final db = await database;
+    return db.query(
+      'knowledge_documents',
+      columns: ['id', 'title', 'source_name', 'mime_type', 'extracted_text', 'created_at'],
+      orderBy: 'created_at DESC, id DESC',
+    );
+  }
+
+  Future<int> deleteKnowledgeDocument(int id) async {
+    final db = await database;
+    return db.delete(
+      'knowledge_documents',
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
   Future<void> close() async {
     await _database?.close();
     _database = null;
