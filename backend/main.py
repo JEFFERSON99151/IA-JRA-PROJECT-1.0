@@ -2,6 +2,7 @@ import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 SYSTEM_INSTRUCTION = (
@@ -17,14 +18,105 @@ MAX_MESSAGES = 24
 MAX_MESSAGE_CHARS = 8000
 
 
+def provider_protocol(base_url):
+    """Choose Anthropic Messages or OpenAI Chat Completions protocol."""
+    configured = os.environ.get("JRA_AI_PROTOCOL", "auto").strip().lower()
+    if configured in ("anthropic", "openai"):
+        return configured
+    path = urlsplit(base_url).path.rstrip("/")
+    host = urlsplit(base_url).netloc.lower()
+    if path.endswith("/messages") or "anthropic" in host:
+        return "anthropic"
+    return "openai"
+
+
+def build_provider_request(base_url, api_key, model, messages):
+    protocol = provider_protocol(base_url)
+    parsed = urlsplit(base_url)
+    path = parsed.path.rstrip("/")
+    if protocol == "anthropic":
+        if path.endswith("/messages"):
+            endpoint = base_url
+        elif path.endswith("/v1"):
+            endpoint = base_url + "/messages"
+        else:
+            endpoint = base_url + "/v1/messages"
+        system = next(
+            (item["content"] for item in messages if item["role"] == "system"),
+            SYSTEM_INSTRUCTION,
+        )
+        conversation = [item for item in messages if item["role"] != "system"]
+        payload = {
+            "model": model,
+            "system": system,
+            "messages": conversation,
+            "max_tokens": 1200,
+            "temperature": 0.7,
+        }
+        headers = {
+            "Content-Type": "application/json",
+            "x-api-key": api_key,
+            "anthropic-version": "2023-06-01",
+        }
+    else:
+        endpoint = (
+            base_url
+            if path.endswith("/chat/completions")
+            else base_url + "/chat/completions"
+        )
+        payload = {
+            "model": model,
+            "messages": messages,
+            "temperature": 0.7,
+            "max_tokens": 1200,
+        }
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + api_key,
+        }
+
+    request = Request(
+        endpoint,
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers=headers,
+        method="POST",
+    )
+    return request, protocol
+
+
+def extract_provider_reply(result, protocol):
+    if protocol == "anthropic":
+        content = result.get("content") or []
+        answer = "\n".join(
+            part.get("text", "")
+            for part in content
+            if isinstance(part, dict)
+            and part.get("type") == "text"
+            and isinstance(part.get("text"), str)
+        )
+    else:
+        choices = result.get("choices") or []
+        answer = (
+            (choices[0].get("message") or {}).get("content", "")
+            if choices
+            else ""
+        )
+        if isinstance(answer, list):
+            answer = "\n".join(
+                part.get("text", "")
+                for part in answer
+                if isinstance(part, dict) and isinstance(part.get("text"), str)
+            )
+    return answer.strip() if isinstance(answer, str) else ""
+
+
 class JRAHandler(BaseHTTPRequestHandler):
-    server_version = "JRA-API/1.1"
+    server_version = "JRA-API/1.2"
 
     def log_message(self, fmt, *args):
         print("%s - %s" % (self.address_string(), fmt % args))
 
     def normalized_path(self):
-        # Ignora barra final e query string para aceitar /health e /health/
         return self.path.split("?", 1)[0].rstrip("/") or "/"
 
     def send_json(self, status, data):
@@ -53,7 +145,7 @@ class JRAHandler(BaseHTTPRequestHandler):
             "status": "online",
             "service": "IA JRA",
             "ai_ready": ready,
-            "provider": "configured" if ready else None
+            "provider": provider_protocol(base_url) if ready else None,
         })
 
     def do_POST(self):
@@ -65,13 +157,23 @@ class JRAHandler(BaseHTTPRequestHandler):
                 "error": "O servidor está online, mas o provedor de IA ainda não foi configurado."
             })
         try:
-            length = int(self.headers.get("Content-Length", "0"))
-            if length <= 0 or length > MAX_BODY:
+            raw_length = self.headers.get("Content-Length", "0")
+            try:
+                length = int(raw_length)
+            except (TypeError, ValueError):
+                return self.send_json(400, {"error": "Cabeçalho Content-Length inválido."})
+            if length <= 0:
+                return self.send_json(400, {"error": "Envie um corpo JSON válido."})
+            if length > MAX_BODY:
                 return self.send_json(413, {"error": "Tamanho de solicitação inválido."})
+
             data = json.loads(self.rfile.read(length))
+            if not isinstance(data, dict):
+                return self.send_json(400, {"error": "Envie uma conversa válida."})
             incoming = data.get("messages")
             if not isinstance(incoming, list) or not incoming:
                 return self.send_json(400, {"error": "Envie uma conversa válida."})
+
             messages = [{"role": "system", "content": SYSTEM_INSTRUCTION}]
             for item in incoming[-MAX_MESSAGES:]:
                 if not isinstance(item, dict):
@@ -84,27 +186,13 @@ class JRAHandler(BaseHTTPRequestHandler):
                     messages.append({"role": role, "content": content})
             if len(messages) < 2 or messages[-1]["role"] != "user":
                 return self.send_json(400, {"error": "A última mensagem precisa ser do usuário."})
-            payload = json.dumps({
-                "model": model,
-                "messages": messages,
-                "temperature": 0.7,
-                "max_tokens": 1200
-            }).encode("utf-8")
-            endpoint = base_url if base_url.endswith("/chat/completions") else base_url + "/chat/completions"
-            request = Request(endpoint, data=payload, headers={
-                "Content-Type": "application/json",
-                "Authorization": "Bearer " + api_key
-            }, method="POST")
+
+            request, protocol = build_provider_request(
+                base_url, api_key, model, messages
+            )
             with urlopen(request, timeout=65) as response:
                 result = json.loads(response.read())
-            choices = result.get("choices") or []
-            answer = (choices[0].get("message") or {}).get("content", "") if choices else ""
-            if isinstance(answer, list):
-                answer = "\n".join(
-                    part.get("text", "") for part in answer
-                    if isinstance(part, dict) and isinstance(part.get("text"), str)
-                )
-            answer = answer.strip() if isinstance(answer, str) else ""
+            answer = extract_provider_reply(result, protocol)
             if not answer:
                 return self.send_json(502, {"error": "O modelo não retornou texto. Tente novamente."})
             self.send_json(200, {"reply": answer, "model": model})
@@ -119,6 +207,8 @@ class JRAHandler(BaseHTTPRequestHandler):
                 self.send_json(502, {"error": "O serviço de IA está indisponível no momento."})
         except (TimeoutError, URLError):
             self.send_json(504, {"error": "O serviço de IA demorou para responder. Tente novamente."})
+        except (BrokenPipeError, ConnectionResetError):
+            return
         except Exception:
             self.send_json(500, {"error": "O servidor encontrou um erro inesperado."})
 
