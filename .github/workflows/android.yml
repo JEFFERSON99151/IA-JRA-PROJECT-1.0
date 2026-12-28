@@ -18,6 +18,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Test backend API and provider adapters
+        run: python -m unittest discover -s backend -p 'test_*.py' -v
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -66,6 +69,12 @@ jobs:
 
       - name: Resolve dependencies
         run: flutter pub get
+
+      - name: Analyze Flutter source
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Run Flutter tests
+        run: flutter test --reporter expanded
 
       - name: Build APK
         run: flutter build apk --release --dart-define=JRA_API_BASE_URL=${{ vars.JRA_API_BASE_URL || 'https://ia-jra-api.onrender.com' }}
