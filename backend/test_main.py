@@ -133,8 +133,15 @@ class BackendApiTests(unittest.TestCase):
         self.assertEqual(captured["headers"]["authorization"], "Bearer test-secret")
 
     def test_invalid_payload_is_rejected(self):
-        status, data = self.post_chat([])
-        self.assertEqual(status, 503)  # Provider validation happens before body parsing.
+        env = {
+            "JRA_AI_BASE_URL": "https://provider.example/v1",
+            "JRA_AI_API_KEY": "test-secret",
+            "JRA_AI_MODEL": "test-model",
+        }
+        with patch.dict(os.environ, env, clear=False):
+            status, data = self.post_chat([])
+        self.assertEqual(status, 400)
+        self.assertIn("conversa", data["error"])
 
 
 if __name__ == "__main__":
