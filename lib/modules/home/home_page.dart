@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/config/jra_config.dart';
 import '../../core/audio/jra_sound_service.dart';
@@ -369,12 +369,12 @@ class _AssistantPageState extends State<AssistantPage> {
         ),
         decoration: BoxDecoration(
           color: message.isUser
-              ? AppTheme.accent.withOpacity(0.22)
+              ? AppTheme.accent.withValues(alpha: 0.22)
               : AppTheme.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: message.isUser
-                ? AppTheme.accent.withOpacity(0.35)
+                ? AppTheme.accent.withValues(alpha: 0.35)
                 : Colors.white12,
           ),
         ),
