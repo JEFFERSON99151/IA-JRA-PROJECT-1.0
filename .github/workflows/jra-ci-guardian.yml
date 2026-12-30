@@ -1,0 +1,53 @@
+name: JRA CI Guardian
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, fix/jra-analyzer-widget-test]
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jra-ci-guardian-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  guardian:
+    name: Diagnose quality gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Analyze source
+        run: flutter analyze
+
+      - name: Run tests
+        run: flutter test --reporter expanded
+
+      - name: Guardian report
+        if: always()
+        run: |
+          echo "JRA CI Guardian finished."
+          echo "Review the preceding step logs for the exact failure before changing code."
