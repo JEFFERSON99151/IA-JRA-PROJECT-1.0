@@ -3,7 +3,7 @@ name: Build Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/jra-discreet-audio-system]
+    branches: [main, feature/jra-discreet-audio-system, fix/jra-analyzer-widget-test]
   pull_request:
     branches: [main]
 
